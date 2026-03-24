@@ -31,7 +31,7 @@ Aplicación web de clima en tiempo real, construida con Next.js 16 y conectada a
 
 ## Configuración
 
-Creá un archivo `.env.local` en la raíz del proyecto con las siguientes variables:
+Crea un archivo `.env.local` en la raíz del proyecto con las siguientes variables:
 
 ```env
 NEXT_PUBLIC_OPENWEATHERMAP_API_KEY=tu_api_key
@@ -40,7 +40,7 @@ NEXT_PUBLIC_DEFAULT_LON=-70.6693
 CACHE_TTL_MINUTES=5
 ```
 
-Podés obtener una API key gratuita en [openweathermap.org](https://openweathermap.org/api).
+Puedes obtener una API key gratuita en [openweathermap.org](https://openweathermap.org/api).
 
 ## Instalación y uso
 
