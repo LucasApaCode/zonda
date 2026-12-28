@@ -245,6 +245,7 @@ export interface CurrentWeather {
   sunset: number;
   date: string;
   timestamp: number;
+  timezone: number;
 }
 
 /**

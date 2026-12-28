@@ -75,6 +75,10 @@ export default function AlertsPage() {
     () => getHighPriorityAlert(alerts),
     [alerts],
   );
+  const remainingAlerts = useMemo(
+    () => alerts.filter((alert) => alert.id !== highPriorityAlert?.id),
+    [alerts, highPriorityAlert],
+  );
   const lifestyleTips = useMemo(
     () => generateLifestyleTips(weather, aqi, uv),
     [weather, aqi, uv],
@@ -142,6 +146,15 @@ export default function AlertsPage() {
             <div className="lg:col-span-8 space-y-8">
               {/* High Priority Alert Banner */}
               {highPriorityAlert && <AlertBanner alert={highPriorityAlert} />}
+
+              {/* Complete sorted alert list */}
+              {remainingAlerts.length > 0 && (
+                <div className="space-y-4">
+                  {remainingAlerts.map((alert) => (
+                    <AlertBanner key={alert.id} alert={alert} />
+                  ))}
+                </div>
+              )}
 
               {/* No alerts message */}
               {alerts.length === 0 && (
@@ -215,12 +228,12 @@ export default function AlertsPage() {
                 {/* Visibility */}
                 <MetricCard
                   title="Visibilidad"
-                  value={(weather.visibility / 1000).toFixed(1)}
+                  value={weather.visibility}
                   unit="km"
                   subtitle={
-                    weather.visibility < 1000
+                    weather.visibility <= 0.8
                       ? "Niebla densa afecta la visibilidad"
-                      : weather.visibility < 5000
+                      : weather.visibility < 3
                         ? "Neblina ligera afecta objetos distantes"
                         : "Condiciones claras"
                   }

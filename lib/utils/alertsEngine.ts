@@ -10,8 +10,8 @@ import type {
  */
 const ALERT_THRESHOLDS = {
   wind: {
-    high: 40, // mph - Ráfagas peligrosas
-    medium: 25, // mph - Vientos fuertes
+    high: 65, // km/h - Ráfagas peligrosas
+    medium: 40, // km/h - Vientos fuertes
   },
   aqi: {
     high: 150, // Unhealthy
@@ -177,12 +177,12 @@ export function generateAlerts(
       id: "fog-alert",
       severity: "medium",
       title: "Alerta de Niebla Densa",
-      description: `Visibilidad reducida a ${(weather.visibility / 1000).toFixed(1)} km. Conduzca con precaución, use luces bajas y mantenga distancia de seguridad. Los tiempos de viaje pueden aumentar significativamente.`,
+      description: `Visibilidad reducida a ${weather.visibility} km. Conduzca con precaución, use luces bajas y mantenga distancia de seguridad. Los tiempos de viaje pueden aumentar significativamente.`,
       icon: "foggy",
       metrics: [
         {
           label: "Visibilidad",
-          value: `${(weather.visibility / 1000).toFixed(1)} km`,
+          value: `${weather.visibility} km`,
           icon: "visibility",
         },
       ],
