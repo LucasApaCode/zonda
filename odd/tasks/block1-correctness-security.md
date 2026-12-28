@@ -59,12 +59,12 @@ Origin: code review of Zonda, approved by the user as "Bloque 1" (bugs 1-5 + 8, 
 
 | ID | Spec | Route | Commit | Status |
 |----|------|-------|--------|--------|
-| T1 | S1, S2, S3, S5 | worker block1-domain | commit 1 | pending |
-| T2 | S6 | worker block1-domain | commit 1 | pending |
-| T3 | S4 | worker block1-api-security | commit 2 | pending |
-| T4 | S7 | worker block1-api-security | commit 3 (high risk: item 2) | pending |
-| T5 | all | parent: lint, typecheck, build, functional check | — | pending |
-| T6 | all | independent verify (high risk items 2 and 6) | — | pending |
+| T1 | S1, S2, S3, S5 | worker block1-domain | f754508 | done |
+| T2 | S6 | worker block1-domain | f754508 | done |
+| T3 | S4 | worker block1-api-security | 17c5029 | done |
+| T4 | S7 | worker block1-api-security (parent for README/gitignore) | 1ce72a1 | done except .env.example (blocked by safety policy) |
+| T5 | all | parent: lint, typecheck, build, functional smoke | f754508, 17c5029, 1ce72a1 | done |
+| T6 | all | independent verify (high risk items 2 and 6) | — | in progress |
 
 ## Log
 
@@ -91,3 +91,19 @@ Table rows referenced above are quoted verbatim inside S1-S6; the security bulle
 - Visibility storage: km with one decimal.
 - Verification for this block is lint + `tsc --noEmit` + `next build` + a throwaway functional script in /tmp (the user reserved test infrastructure for Bloque 3; no new dependency is added here).
 - Discrete project is not under git tracking for `odd/`? — `odd/` is committed as feature documentation with the feature branch.
+
+### L5 — verification evidence (parent, T5)
+
+- `npx tsc --noEmit`: exit 0.
+- `npx eslint .`: 12 errors / 7 warnings remain, all in files outside block 1 scope; every touched file is clean (worker runs exit 0 on each touched file set).
+- `npm run build`: exit 0, 13 routes including `/api/tiles/[layer]/[z]/[x]/[y]`.
+- Throwaway functional script in `/tmp` (14 checks, exit 0): visibility 800m→0.8, 15000m→15, 0→0; date UTC-3 and UTC+10; daily grouping splits on city-local midnight (Nov 13 LUN / Nov 14 MAR for two UTC Nov 14 timestamps); hourly label in city offset; first future hour "Ahora"/current; fog alert at 0.8 km prints "0.8 km", not at 3 km; wind 65 high, 40 medium, 39 none.
+- HTTP smoke against `next dev` with a dummy key: `/api/tiles/bad/0/0/0`→400, `/api/tiles/temp_new/abc/0/0`→400, `/api/tiles/temp_new/1/5/0`→400, upstream failure→502; `/api/weather?lat=0&lon=0` forwarded `lat=0&lon=0`; empty params forwarded default `-33.4489/-70.6693`; dev log shows `appid=REDACTED` three times and the raw key zero times.
+
+### L6 — commit slice boundary
+
+Total authored change: 468 lines across 3 commits on `feat/block1-correctness-security` (over the ~400-line review slice; recorded here; delivery shape — PR vs stacked — is the user's decision when publishing).
+
+### L7 — accepted boundary
+
+`.env.example` could not be created: the Gentle AI safety policy blocks `.env*` paths for both parent and worker. README documents the variables inline and `.gitignore` was left unchanged, so nothing references the missing file. The user can create the file manually; placeholder content was provided in the final report.
