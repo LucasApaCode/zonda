@@ -79,7 +79,10 @@ async function fetchWithRetry(
 /**
  * Construir URL con parámetros
  */
-function buildURL(endpoint: string, params: Record<string, any>): string {
+function buildURL(
+  endpoint: string,
+  params: Record<string, string | number | boolean | null | undefined>,
+): string {
   const fullUrl = `${OPENWEATHER_CONFIG.BASE_URL}${endpoint}`;
   const url = new URL(fullUrl);
 
@@ -96,7 +99,9 @@ function buildURL(endpoint: string, params: Record<string, any>): string {
   url.searchParams.append("appid", OPENWEATHER_CONFIG.API_KEY);
 
   if (process.env.NODE_ENV === "development") {
-    console.log("[WeatherService] Request URL:", url.toString());
+    const logUrl = new URL(url.toString());
+    logUrl.searchParams.set("appid", "REDACTED");
+    console.log("[WeatherService] Request URL:", logUrl.toString());
   }
 
   return url.toString();
@@ -224,7 +229,7 @@ export class WeatherService {
     if (!OPENWEATHER_CONFIG.API_KEY) {
       throw new WeatherAPIError(
         "CONFIG_ERROR",
-        "OpenWeatherMap API key is not configured. Please add NEXT_PUBLIC_OPENWEATHERMAP_API_KEY to .env.local",
+        "OpenWeatherMap API key is not configured. Please add OPENWEATHER_API_KEY to .env.local",
       );
     }
   }

@@ -3,7 +3,7 @@
  */
 export const OPENWEATHER_CONFIG = {
   BASE_URL: "https://api.openweathermap.org/data/2.5",
-  API_KEY: process.env.NEXT_PUBLIC_OPENWEATHERMAP_API_KEY || "",
+  API_KEY: process.env.OPENWEATHER_API_KEY || "",
   ENDPOINTS: {
     CURRENT: "/weather",
     FORECAST: "/forecast",

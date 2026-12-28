@@ -34,11 +34,13 @@ Aplicación web de clima en tiempo real, construida con Next.js 16 y conectada a
 Crea un archivo `.env.local` en la raíz del proyecto con las siguientes variables:
 
 ```env
-NEXT_PUBLIC_OPENWEATHERMAP_API_KEY=tu_api_key
+OPENWEATHER_API_KEY=tu_api_key
 NEXT_PUBLIC_DEFAULT_LAT=-33.4489
 NEXT_PUBLIC_DEFAULT_LON=-70.6693
 CACHE_TTL_MINUTES=5
 ```
+
+`OPENWEATHER_API_KEY` es una variable **solo de servidor**: se usa en las rutas API y en el proxy de tiles `/api/tiles`, y nunca se expone al cliente. No la prefijes con `NEXT_PUBLIC_`.
 
 Puedes obtener una API key gratuita en [openweathermap.org](https://openweathermap.org/api).
 
