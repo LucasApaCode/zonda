@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { OPENWEATHER_CONFIG } from "@/lib/constants/weather.constants";
+import { DEFAULT_LOCATION } from "@/lib/constants/weather.constants";
 import { weatherCache } from "@/lib/utils/cache";
 import { WeatherService } from "@/lib/services/weatherService";
 
@@ -18,25 +18,20 @@ import { WeatherService } from "@/lib/services/weatherService";
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
-    const lat = searchParams.get("lat");
-    const lon = searchParams.get("lon");
-
-    if (!lat || !lon) {
-      return NextResponse.json(
-        { error: "Parámetros lat y lon son requeridos" },
-        { status: 400 },
-      );
-    }
-
-    const latitude = parseFloat(lat);
-    const longitude = parseFloat(lon);
-
-    if (isNaN(latitude) || isNaN(longitude)) {
-      return NextResponse.json(
-        { error: "Los parámetros lat y lon deben ser números válidos" },
-        { status: 400 },
-      );
-    }
+    const latParam = searchParams.get("lat");
+    const lonParam = searchParams.get("lon");
+    const latitude =
+      latParam === null ||
+      latParam.trim() === "" ||
+      !Number.isFinite(Number(latParam))
+        ? DEFAULT_LOCATION.lat
+        : Number(latParam);
+    const longitude =
+      lonParam === null ||
+      lonParam.trim() === "" ||
+      !Number.isFinite(Number(lonParam))
+        ? DEFAULT_LOCATION.lon
+        : Number(lonParam);
 
     if (
       latitude < -90 ||
@@ -50,7 +45,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const cacheKey = `uv-index:${lat},${lon}`;
+    const cacheKey = `uv-index:${latitude},${longitude}`;
 
     const cached = weatherCache.get(cacheKey);
     if (cached) {
