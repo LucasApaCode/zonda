@@ -11,18 +11,25 @@ import type {
  * @param weather - Datos de clima actual
  * @param aqi - Datos de calidad del aire
  * @param uv - Datos de UV Index
+ * @param formatTemp - Convierte grados Celsius a la unidad activa
+ * @param unit - Unidad de temperatura activa (C o F)
  * @returns Array de 4 tips más relevantes, ordenados por prioridad
  */
 export function generateLifestyleTips(
   weather: CurrentWeather | null,
   aqi: AirQuality | null,
   uv: UVIndexData | null,
+  formatTemp: (celsius: number) => number = (celsius) => celsius,
+  unit: "C" | "F" = "C",
 ): LifestyleTip[] {
   const tips: LifestyleTip[] = [];
 
   if (!weather) {
     return getDefaultTips();
   }
+
+  const formatTemperature = (celsius: number) =>
+    `${Math.round(formatTemp(celsius))}°${unit}`;
 
   if (uv) {
     if (uv.value >= 8) {
@@ -108,7 +115,7 @@ export function generateLifestyleTips(
       category: "temperature",
       icon: "directions_run",
       title: "Actividades al Aire Libre",
-      description: `Condiciones excelentes. Temperatura de ${Math.round(weather.temperature)}°C y viento bajo hacen un día perfecto para ejercicio al aire libre.`,
+      description: `Condiciones excelentes. Temperatura de ${formatTemperature(weather.temperature)} y viento bajo hacen un día perfecto para ejercicio al aire libre.`,
       priority: 85,
       color: "bg-primary-container/20",
     });
@@ -118,7 +125,7 @@ export function generateLifestyleTips(
       category: "temperature",
       icon: "thermostat",
       title: "Precaución por Calor",
-      description: `Temperatura de ${Math.round(weather.temperature)}°C. Mantente hidratado, evita ejercicio intenso en horas pico y busca ambientes frescos.`,
+      description: `Temperatura de ${formatTemperature(weather.temperature)}. Mantente hidratado, evita ejercicio intenso en horas pico y busca ambientes frescos.`,
       priority: 90,
       color: "bg-error-container/10",
     });
@@ -128,7 +135,7 @@ export function generateLifestyleTips(
       category: "temperature",
       icon: "ac_unit",
       title: "Protección contra Frío",
-      description: `Temperatura de ${Math.round(weather.temperature)}°C. Usa capas de ropa, protege extremidades y limita tiempo al exterior.`,
+      description: `Temperatura de ${formatTemperature(weather.temperature)}. Usa capas de ropa, protege extremidades y limita tiempo al exterior.`,
       priority: 85,
       color: "bg-primary-container/20",
     });
@@ -189,7 +196,7 @@ export function generateLifestyleTips(
       category: "temperature",
       icon: "humidity_percentage",
       title: "Confort Interior",
-      description: `Humedad ${weather.humidity}% y temperatura ${Math.round(weather.temperature)}°C pueden ser incómodas. Usa ventilación y ropa ligera.`,
+      description: `Humedad ${weather.humidity}% y temperatura ${formatTemperature(weather.temperature)} pueden ser incómodas. Usa ventilación y ropa ligera.`,
       priority: 50,
       color: "bg-primary-container/20",
     });

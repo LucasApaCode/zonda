@@ -104,6 +104,46 @@ function readStoredLocation(): StoredLocationRead {
   }
 }
 
+function readPermalinkLocation(): LocationState | null {
+  if (typeof window === "undefined") return null;
+
+  const params = new URLSearchParams(window.location.search);
+  const rawLat = params.get("lat");
+  const rawLon = params.get("lon");
+  if (rawLat === null || rawLon === null) return null;
+  if (rawLat.trim() === "" || rawLon.trim() === "") return null;
+
+  const lat = Number(rawLat);
+  const lon = Number(rawLon);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
+
+  const rawName = params.get("name");
+  const name =
+    rawName !== null && rawName.trim() !== ""
+      ? rawName
+      : `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
+
+  return { location: { lat, lon }, name };
+}
+
+function updateLocationUrl(state: LocationState): void {
+  if (typeof window === "undefined") return;
+
+  const params = new URLSearchParams(window.location.search);
+  params.set("lat", String(state.location.lat));
+  params.set("lon", String(state.location.lon));
+  params.set("name", state.name);
+
+  const query = params.toString();
+  const nextUrl = `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`;
+  try {
+    window.history.replaceState(null, "", nextUrl);
+  } catch (error) {
+    console.error("[LocationContext] Error updating URL:", error);
+  }
+}
+
 function createLocationStore(): LocationStore {
   const stored = readStoredLocation();
   let state: LocationState =
@@ -122,6 +162,7 @@ function createLocationStore(): LocationStore {
     },
     set: (next) => {
       state = next;
+      updateLocationUrl(next);
       try {
         window.localStorage.setItem(
           STORAGE_KEY,
@@ -141,11 +182,27 @@ function createLocationStore(): LocationStore {
  */
 export function LocationProvider({ children }: LocationProviderProps) {
   const [store] = useState(createLocationStore);
+  // Se captura el permalink en el primer render, antes de que la URL se
+  // sincronice con la ubicación activa, para no confundir un enlace entrante
+  // con el estado que nosotros mismos escribimos.
+  const [initialPermalink] = useState<LocationState | null>(() =>
+    readPermalinkLocation(),
+  );
   const state = useSyncExternalStore(
     store.subscribe,
     store.getSnapshot,
     store.getServerSnapshot,
   );
+
+  // Si el provider arranca con una ubicación guardada válida, la URL también
+  // debe reflejarla (el setter no corre en ese caso). Con estado ausente no se
+  // escribe la URL para no convertir la ubicación por defecto en un permalink
+  // que impida reintentar la geolocalización.
+  useEffect(() => {
+    if (store.storedStatus === "valid") {
+      updateLocationUrl(store.getSnapshot());
+    }
+  }, [store, initialPermalink]);
   const selectionTokenRef = useRef(0);
 
   useEffect(() => {
@@ -155,6 +212,13 @@ export function LocationProvider({ children }: LocationProviderProps) {
       } catch (error) {
         console.error("[LocationContext] Error clearing localStorage:", error);
       }
+    }
+
+    const permalink = initialPermalink;
+    if (permalink !== null) {
+      selectionTokenRef.current += 1;
+      store.set(permalink);
+      return;
     }
 
     if (store.storedStatus !== "absent") return;
@@ -229,7 +293,7 @@ export function LocationProvider({ children }: LocationProviderProps) {
         nameLookupTimeout = null;
       }
     };
-  }, [store]);
+  }, [store, initialPermalink]);
 
   const setLocation = useCallback(
     (coords: Coordinates, name?: string) => {

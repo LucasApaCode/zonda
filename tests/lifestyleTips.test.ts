@@ -26,4 +26,45 @@ describe("generateLifestyleTips", () => {
 
     expect(tips.some((item) => item.id === "visibility-low")).toBe(false);
   });
+
+  it("keeps Celsius rounded output when no formatter is provided", () => {
+    const tips = generateLifestyleTips(
+      makeCurrentWeather({
+        temperature: 20.4,
+        windSpeed: 5,
+        conditionCode: 800,
+        humidity: 50,
+        visibility: 10,
+      }),
+      null,
+      null,
+    );
+
+    const tip = tips.find((item) => item.id === "outdoor-running");
+    expect(tip).toBeDefined();
+    expect(tip?.description).toContain("20°C");
+  });
+
+  it("renders Fahrenheit temperatures in tip descriptions with the F unit", () => {
+    const toFahrenheit = (celsius: number) => Math.round((celsius * 9) / 5 + 32);
+    const tips = generateLifestyleTips(
+      makeCurrentWeather({
+        temperature: 25,
+        windSpeed: 5,
+        conditionCode: 800,
+        humidity: 80,
+        visibility: 10,
+      }),
+      null,
+      null,
+      toFahrenheit,
+      "F",
+    );
+
+    const outdoorTip = tips.find((item) => item.id === "outdoor-running");
+    const comfortTip = tips.find((item) => item.id === "comfort-humid");
+    expect(outdoorTip?.description).toContain("77°F");
+    expect(comfortTip?.description).toContain("77°F");
+    expect(tips.every((tip) => !tip.description.includes("°C"))).toBe(true);
+  });
 });
