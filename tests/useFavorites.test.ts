@@ -166,6 +166,80 @@ describe("useFavorites", () => {
     expect(result.current.isFavorite("a")).toBe(false);
   });
 
+  it("merges an add into a newer stored list when the snapshot is stale", () => {
+    const { result } = renderHook(() => useFavorites());
+
+    const lima = {
+      id: "-12.0464,-77.0428",
+      name: "Lima",
+      country: "PE",
+      lat: -12.0464,
+      lon: -77.0428,
+    };
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify([lima]));
+    expect(result.current.favorites).toEqual([]);
+
+    act(() => {
+      result.current.addFavorite(makeCity());
+    });
+
+    expect(storedFavorites()).toEqual([
+      lima,
+      {
+        id: "-33.4489,-70.6693",
+        name: "Santiago",
+        country: "Chile",
+        lat: -33.4489,
+        lon: -70.6693,
+      },
+    ]);
+    expect(result.current.favorites).toHaveLength(2);
+  });
+
+  it("merges a remove into a newer stored list when the snapshot is stale", () => {
+    const { result } = renderHook(() => useFavorites());
+
+    const lima = {
+      id: "-12.0464,-77.0428",
+      name: "Lima",
+      country: "PE",
+      lat: -12.0464,
+      lon: -77.0428,
+    };
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify([lima]));
+    expect(result.current.favorites).toEqual([]);
+
+    act(() => {
+      result.current.removeFavorite("unknown");
+    });
+
+    expect(storedFavorites()).toEqual([lima]);
+    expect(result.current.favorites).toEqual([lima]);
+  });
+
+  it("updates the snapshot when another tab changes storage", () => {
+    const { result } = renderHook(() => useFavorites());
+    expect(result.current.favorites).toEqual([]);
+
+    const lima = {
+      id: "-12.0464,-77.0428",
+      name: "Lima",
+      country: "PE",
+      lat: -12.0464,
+      lon: -77.0428,
+    };
+    const raw = JSON.stringify([lima]);
+
+    act(() => {
+      window.localStorage.setItem(STORAGE_KEY, raw);
+      window.dispatchEvent(
+        new StorageEvent("storage", { key: STORAGE_KEY, newValue: raw }),
+      );
+    });
+
+    expect(result.current.favorites).toEqual([lima]);
+  });
+
   it("loads a valid stored array and discards only malformed entries", () => {
     window.localStorage.setItem(
       STORAGE_KEY,
@@ -192,5 +266,91 @@ describe("useFavorites", () => {
         lon: -70.6693,
       },
     ]);
+  });
+
+  it("keeps unsaved favorites when a previous write failed and another add follows", () => {
+    const storage = createMemoryStorage();
+    const originalSetItem = storage.setItem.bind(storage);
+    let failWrites = true;
+    storage.setItem = (key: string, value: string) => {
+      if (failWrites) throw new Error("quota");
+      originalSetItem(key, value);
+    };
+    Object.defineProperty(window, "localStorage", {
+      value: storage,
+      configurable: true,
+    });
+
+    const { result } = renderHook(() => useFavorites());
+    act(() => {
+      result.current.addFavorite(makeCity({ name: "A", lat: 1, lon: 1 }));
+    });
+    expect(result.current.favorites.map((f) => f.name)).toEqual(["A"]);
+
+    failWrites = false;
+    act(() => {
+      result.current.addFavorite(makeCity({ name: "B", lat: 2, lon: 2 }));
+    });
+    expect(result.current.favorites.map((f) => f.name)).toEqual(["A", "B"]);
+  });
+
+  it("does not resurrect a favorite removed by another tab while a local write is pending", () => {
+    const storage = createMemoryStorage();
+    const originalSetItem = storage.setItem.bind(storage);
+    let failWrites = true;
+    storage.setItem = (key: string, value: string) => {
+      if (failWrites) throw new Error("quota");
+      originalSetItem(key, value);
+    };
+    originalSetItem(
+      STORAGE_KEY,
+      JSON.stringify([
+        { id: "b,0", name: "B", country: "CL", lat: 0, lon: 0 },
+        { id: "c,0", name: "C", country: "CL", lat: 0, lon: 0 },
+      ]),
+    );
+    Object.defineProperty(window, "localStorage", {
+      value: storage,
+      configurable: true,
+    });
+
+    const { result } = renderHook(() => useFavorites());
+    expect(result.current.favorites.map((f) => f.name)).toEqual(["B", "C"]);
+
+    act(() => {
+      result.current.addFavorite(makeCity({ name: "A", lat: 1, lon: 1 }));
+    });
+
+    // Otra pestaña borra B mientras nuestra escritura de A sigue pendiente.
+    originalSetItem(
+      STORAGE_KEY,
+      JSON.stringify([{ id: "c,0", name: "C", country: "CL", lat: 0, lon: 0 }]),
+    );
+
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: STORAGE_KEY }));
+    });
+
+    expect(result.current.favorites.map((f) => f.name)).toEqual(["C", "A"]);
+
+    failWrites = false;
+    act(() => {
+      result.current.addFavorite(makeCity({ name: "D", lat: 4, lon: 4 }));
+    });
+    expect(result.current.favorites.map((f) => f.name)).toEqual([
+      "C",
+      "A",
+      "D",
+    ]);
+    expect(storedFavorites()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: "A" }),
+        expect.objectContaining({ name: "C" }),
+        expect.objectContaining({ name: "D" }),
+      ]),
+    );
+    expect(
+      (storedFavorites() as Array<{ name: string }>).some((f) => f.name === "B"),
+    ).toBe(false);
   });
 });

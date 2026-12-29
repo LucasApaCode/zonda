@@ -40,7 +40,7 @@ export default function RootLayout({
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem("zonda-theme");if(t!=="light"&&t!=="dark"&&t!=="system"){t="system";}var r=t;if(t==="system"){r=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}document.documentElement.setAttribute("data-theme",r);}catch(e){document.documentElement.setAttribute("data-theme","light");}})();`,
+            __html: `(function(){try{var t=localStorage.getItem("zonda-theme");if(t!=="light"&&t!=="dark"&&t!=="system"){t="system";}var r=t;if(t==="system"){r=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}document.documentElement.setAttribute("data-theme",r);}catch(e){var r="light";try{r=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}catch(e2){}document.documentElement.setAttribute("data-theme",r);}})();`,
           }}
         />
         <link

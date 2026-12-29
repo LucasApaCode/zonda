@@ -4,6 +4,7 @@ const SHELL_CACHE = `${CACHE_PREFIX}shell-${CACHE_VERSION}`;
 const TILES_CACHE = `${CACHE_PREFIX}tiles-${CACHE_VERSION}`;
 const ASSETS_CACHE = `${CACHE_PREFIX}assets-${CACHE_VERSION}`;
 const APP_SHELL = ["/", "/pronostico", "/mapa", "/alertas", "/offline"];
+const MAX_TILE_ENTRIES = 80;
 
 function extractStaticAssetUrls(html) {
   const urls = new Set();
@@ -52,12 +53,31 @@ async function precacheStaticAssets() {
   );
 }
 
+// Cada ruta se precachea de forma independiente: una ruta que falla durante la
+// instalación se omite para no abortar el worker completo.
+async function precacheShellRoutes(cache) {
+  await Promise.all(
+    APP_SHELL.map(async (route) => {
+      try {
+        const response = await fetch(route);
+        if (response.ok) await cache.put(route, response);
+      } catch {
+        // La ruta se reintenta al navegar; las demás quedan cacheadas.
+      }
+    }),
+  );
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(SHELL_CACHE);
-      await cache.addAll(APP_SHELL);
-      await precacheStaticAssets();
+      await precacheShellRoutes(cache);
+      try {
+        await precacheStaticAssets();
+      } catch {
+        // El precacheo de assets es best-effort y nunca bloquea el install.
+      }
       await self.skipWaiting();
     })(),
   );
@@ -87,6 +107,17 @@ self.addEventListener("activate", (event) => {
 function isImageResponse(response) {
   const contentType = response.headers.get("content-type") || "";
   return contentType.toLowerCase().startsWith("image/");
+}
+
+async function putTile(cache, request, response) {
+  await cache.put(request, response);
+  const keys = await cache.keys();
+  const excess = keys.length - MAX_TILE_ENTRIES;
+  if (excess > 0) {
+    await Promise.all(
+      keys.slice(0, excess).map((key) => cache.delete(key)),
+    );
+  }
 }
 
 async function networkFirstNavigation(request) {
@@ -137,7 +168,7 @@ function staleWhileRevalidate(event, request) {
       const response = await fetch(request);
       if (response.ok && isImageResponse(response)) {
         try {
-          await cache.put(request, response.clone());
+          await putTile(cache, request, response.clone());
         } catch {
           // La escritura en caché no debe descartar una respuesta válida.
         }
