@@ -53,6 +53,15 @@ npm install
 # Iniciar servidor de desarrollo
 npm run dev
 
+# Lint (ESLint sin warnings)
+npm run lint
+
+# Chequeo de tipos (TypeScript)
+npm run typecheck
+
+# Tests (Vitest)
+npm test
+
 # Build de producción
 npm run build
 npm start
