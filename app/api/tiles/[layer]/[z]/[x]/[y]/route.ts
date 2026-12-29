@@ -7,7 +7,8 @@ const ALLOWED_LAYERS = new Set<string>(
 );
 
 const TILES_BASE_URL = "https://tile.openweathermap.org/map";
-const TILE_CACHE_CONTROL = "public, max-age=86400, stale-while-revalidate=604800";
+const TILE_CACHE_CONTROL = "public, max-age=600, stale-while-revalidate=3600";
+const UPSTREAM_TIMEOUT_MS = 5000;
 
 /**
  * GET /api/tiles/[layer]/[z]/[x]/[y]
@@ -69,13 +70,16 @@ export async function GET(
 
   try {
     const upstreamUrl = `${TILES_BASE_URL}/${layer}/${zNum}/${xNum}/${yNum}.png?appid=${encodeURIComponent(OPENWEATHER_CONFIG.API_KEY)}`;
-    const upstream = await fetch(upstreamUrl);
+    const upstream = await fetch(upstreamUrl, {
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    });
 
     if (upstream.status === 404) {
       return new Response(null, { status: 404 });
     }
 
     if (!upstream.ok) {
+      console.error("[API /tiles] Upstream error status:", upstream.status);
       return new Response(null, { status: 502 });
     }
 

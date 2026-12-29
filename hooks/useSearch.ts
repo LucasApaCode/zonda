@@ -98,6 +98,14 @@ export function useSearch(options: UseSearchOptions = {}): UseSearchResult {
         debounceRef.current = null;
       }
 
+      // Invalida y aborta el request en vuelo de inmediato: una respuesta
+      // vieja no puede tocar loading/results/error durante el debounce.
+      requestIdRef.current += 1;
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+        abortControllerRef.current = null;
+      }
+
       // Mientras el debounce está pendiente hay una búsqueda en curso:
       // mantener el loading evita mostrar "sin resultados" antes de consultar.
       setIsLoading(newQuery.length >= minChars);
