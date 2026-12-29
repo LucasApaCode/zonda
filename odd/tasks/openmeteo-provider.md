@@ -44,9 +44,9 @@ Origin: the OpenWeather key started returning 401 Invalid API key on every endpo
 
 | ID | Spec | Route | Commit | Status |
 |----|------|-------|--------|--------|
-| T1 | S1, S2 | worker openmeteo-lib | commit 1 | pending |
-| T2 | S3, S4 | worker openmeteo-routes | commit 2 | pending |
-| T3 | S5 | parent verification + smoke | — | pending |
+| T1 | S1, S2 | worker openmeteo-lib | 09451a9 | done |
+| T2 | S3, S4 | worker openmeteo-routes + parent uv test update | 231eceb | done |
+| T3 | S5 | parent verification + real HTTP smoke | — | done |
 | T4 | S5 | native review | — | pending |
 
 ## Log
@@ -71,3 +71,14 @@ Diagnosis: all data endpoints returned upstream 401 Invalid API key (weather, fo
 - Open-Meteo primary for weather/forecast/air quality/UV/search; OpenWeather only for map tiles when its key is valid.
 - Existing tests for the OpenWeather mapper stay (that code remains for reference/tiles config); new mapper gets its own tests.
 - Task size: large (new external provider integration, 5 routes, mapper); two workers in sequence because routes depend on the lib interface.
+
+### L5 — verification evidence (parent, T3)
+
+- `npm test`: 14 test files, 152 tests passed.
+- `npm run lint`: exit 0; `npm run typecheck`: exit 0; `npm run build`: exit 0.
+- Real HTTP smoke against `next dev` (Open-Meteo needs no key): home 200; `/api/weather` 200 (Santiago, 28°, nublado, humidity 37, wind 9 km/h, tz -10800); `/api/forecast?name=Santiago&country=CL` 200 (hourly[0] "Ahora", 5 daily entries with HOY); `/api/air-quality` 200 (us_aqi 65 BUENA, Ozono); `/api/uv-index` 200 (7.3 Alto, max 8, isApproximation false); `/api/search?q=Santiago` 200 (Santiago de Chile); `/api/tiles/temp_new/2/1/1` 502 cleanly without a valid OWM key.
+- `tests/uv.test.ts` updated by the parent: pure `calculateApproximateUV` tests kept; route tests now mock `OpenMeteoService.forecast` and assert `isApproximation: false` plus the 500 error path.
+
+### L6 — commit slice boundary
+
+Open-Meteo authored change: 2 commits `09451a9`, `231eceb` (plus this docs commit) on `feat/openmeteo-provider` (~2390 authored lines including the mapper and tests).
