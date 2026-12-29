@@ -129,6 +129,56 @@ describe("GET /api/tiles/[layer]/[z]/[x]/[y]", () => {
     );
   });
 
+  it("arms the upstream fetch with a 5 s abort timeout (S7)", async () => {
+    const controller = new AbortController();
+    const timeoutSpy = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockReturnValue(controller.signal);
+    fetchMock.mockResolvedValue(new Response(null, { status: 200 }));
+
+    const response = await GET(
+      tileRequest(),
+      tileContext("clouds_new", "1", "1", "0"),
+    );
+
+    expect(response.status).toBe(200);
+    expect(timeoutSpy).toHaveBeenCalledTimes(1);
+    expect(timeoutSpy).toHaveBeenCalledWith(5000);
+    const [, init] = fetchMock.mock.calls[0];
+    expect(init?.signal).toBe(controller.signal);
+  });
+
+  it("aborts the fetch signal when the timeout fires (S7)", async () => {
+    const controller = new AbortController();
+    vi.spyOn(AbortSignal, "timeout").mockReturnValue(controller.signal);
+
+    let observedSignal: AbortSignal | undefined;
+    fetchMock.mockImplementation((_url, init) => {
+      observedSignal = init?.signal as AbortSignal;
+      return new Promise((_resolve, reject) => {
+        observedSignal?.addEventListener("abort", () => {
+          const error = new Error("The operation was aborted due to timeout");
+          error.name = "TimeoutError";
+          reject(error);
+        });
+        controller.abort();
+      });
+    });
+
+    const response = await GET(
+      tileRequest(),
+      tileContext("clouds_new", "1", "1", "0"),
+    );
+
+    expect(observedSignal?.aborted).toBe(true);
+    expect(response.status).toBe(502);
+    expect(await response.text()).toBe("");
+    expect(console.error).toHaveBeenCalledWith(
+      "[API /tiles] Upstream fetch failed:",
+      "TimeoutError",
+    );
+  });
+
   it("returns an empty 502 and logs the timeout error name when the upstream fetch fails", async () => {
     const timeoutError = new Error("The operation was aborted due to timeout");
     timeoutError.name = "TimeoutError";
