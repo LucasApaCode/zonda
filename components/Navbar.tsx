@@ -1,12 +1,99 @@
 "use client";
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
 import SearchInput from '@/components/SearchInput';
-import { Menu, X } from 'lucide-react';
+import FavoritesMenu from '@/components/FavoritesMenu';
+import ThemeToggle from '@/components/ThemeToggle';
+import { Menu, Share2, X } from 'lucide-react';
 import { useLocation } from '@/contexts/LocationContext';
 import { useTemperatureUnit } from '@/contexts/TemperatureUnitContext';
+
+type ShareStatus = 'idle' | 'copied' | 'error';
+
+function ShareButton({ className = "" }: { className?: string }) {
+  const [status, setStatus] = useState<ShareStatus>('idle');
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  const showStatus = (next: Exclude<ShareStatus, 'idle'>) => {
+    setStatus(next);
+    if (timerRef.current !== null) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => {
+      setStatus('idle');
+      timerRef.current = null;
+    }, 2500);
+  };
+
+  const copyWithFallback = (text: string): boolean => {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.select();
+    let succeeded = false;
+    try {
+      succeeded = document.execCommand('copy');
+    } catch {
+      succeeded = false;
+    }
+    document.body.removeChild(textarea);
+    return succeeded;
+  };
+
+  const handleShare = async () => {
+    const url = window.location.href;
+    if (
+      typeof navigator !== 'undefined' &&
+      navigator.clipboard &&
+      typeof navigator.clipboard.writeText === 'function'
+    ) {
+      try {
+        await navigator.clipboard.writeText(url);
+        showStatus('copied');
+        return;
+      } catch {
+        // Fallback al método clásico si el portapapeles es rechazado.
+      }
+    }
+    showStatus(copyWithFallback(url) ? 'copied' : 'error');
+  };
+
+  return (
+    <div className={`relative flex items-center ${className}`}>
+      <button
+        type="button"
+        onClick={handleShare}
+        aria-label="Copiar enlace de la ubicación actual"
+        title="Copiar enlace"
+        className="p-2 rounded-lg bg-surface-low hover:bg-surface-high transition-all text-on-surface-variant"
+      >
+        <Share2 size={16} aria-hidden="true" />
+      </button>
+      {status !== 'idle' && (
+        <span
+          role="status"
+          aria-live="polite"
+          className={`absolute right-0 top-full mt-2 whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-semibold shadow-ambient ${
+            status === 'copied'
+              ? 'bg-secondary-container text-on-secondary-container'
+              : 'bg-error-container text-on-error-container'
+          }`}
+        >
+          {status === 'copied' ? 'Enlace copiado' : 'No se pudo copiar'}
+        </span>
+      )}
+    </div>
+  );
+}
 
 /**
  * Navbar compartido para toda la aplicación
@@ -25,7 +112,7 @@ export default function Navbar() {
   ];
 
   return (
-    <nav className="fixed top-0 w-full z-50 bg-white/80 backdrop-blur-3xl shadow-sm">
+    <nav className="fixed top-0 w-full z-50 bg-surface-lowest/80 backdrop-blur-3xl shadow-sm">
       <div className="relative flex justify-between items-center h-20 px-8 w-full max-w-[1440px] mx-auto">
         <div className="flex items-center gap-8">
           <Link href="/" className="text-2xl font-bold tracking-tighter text-on-surface font-[family-name:var(--font-manrope)]">
@@ -51,8 +138,14 @@ export default function Navbar() {
           </div>
         </div>
 
-        <div className="flex items-center gap-4 pr-10 md:pr-0">
+        <div className="flex items-center gap-3 pr-10 md:pr-0">
           <SearchInput onSelectCity={selectCity} />
+
+          <div className="hidden md:flex items-center gap-2">
+            <FavoritesMenu />
+            <ShareButton />
+            <ThemeToggle />
+          </div>
 
           {/* Toggle °C / °F — solo desktop */}
           <button
@@ -80,7 +173,7 @@ export default function Navbar() {
 
       {/* Mobile dropdown menu */}
       {menuOpen && (
-        <div className="md:hidden bg-white/95 backdrop-blur-3xl border-t border-outline-variant/10 px-8 py-4 flex flex-col gap-4 animate-fade-in">
+        <div className="md:hidden bg-surface-lowest/95 backdrop-blur-3xl border-t border-outline-variant/10 px-8 py-4 flex flex-col gap-4 animate-fade-in">
           {navLinks.map((link) => {
             const isActive = pathname === link.href;
             return (
@@ -98,6 +191,14 @@ export default function Navbar() {
               </Link>
             );
           })}
+
+          <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-outline-variant/10">
+            <FavoritesMenu panelAlign="left" />
+            <div className="flex items-center gap-2 ml-auto">
+              <ShareButton />
+              <ThemeToggle />
+            </div>
+          </div>
         </div>
       )}
     </nav>

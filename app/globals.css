@@ -43,6 +43,49 @@
   --shadow-color: rgba(44, 47, 49, 0.06);
 }
 
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --surface: #0f1419;
+  --surface-container-low: #171c22;
+  --surface-container-lowest: #1c2229;
+  --surface-container-high: #232a32;
+  --surface-container-highest: #2b333c;
+  --surface-bright: #313942;
+  --surface-variant: #3a434d;
+
+  --primary: #8ac9ff;
+  --primary-container: #2aa7ff;
+  --primary-fixed: #8ac9ff;
+  --primary-fixed-dim: #6fbaf0;
+  --on-primary: #00253f;
+
+  --secondary: #9ccfff;
+  --secondary-dim: #7ab5e6;
+  --secondary-container: #23475f;
+  --on-secondary: #00253f;
+  --on-secondary-container: #d6ebff;
+
+  --tertiary: #e6c84a;
+  --tertiary-dim: #c4a832;
+  --tertiary-container: #4a3f08;
+  --tertiary-fixed: #ffd709;
+  --on-tertiary: #231c00;
+  --on-tertiary-container: #ffeead;
+
+  --error: #ffb4ab;
+  --error-container: #5b1a17;
+  --on-error: #690005;
+  --on-error-container: #ffdad6;
+
+  --on-surface: #e3e6e8;
+  --on-surface-variant: #b9bdc0;
+
+  --outline-variant: #454b52;
+
+  --shadow-color: rgba(0, 0, 0, 0.35);
+}
+
 @theme inline {
   --color-surface: var(--surface);
   --color-surface-low: var(--surface-container-low);
@@ -133,6 +176,10 @@
   background: rgba(245, 247, 249, 0.7);
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
+}
+
+[data-theme="dark"] .glass {
+  background: rgba(15, 20, 25, 0.72);
 }
 
 .gradient-primary {
@@ -255,6 +302,25 @@ body {
 
 .leaflet-popup-tip {
   background: rgba(255, 255, 255, 0.95) !important;
+}
+
+[data-theme="dark"] .leaflet-control-zoom a {
+  background: rgba(23, 28, 34, 0.9) !important;
+  color: var(--on-surface) !important;
+}
+
+[data-theme="dark"] .leaflet-control-zoom a:hover {
+  background: rgba(35, 42, 50, 1) !important;
+}
+
+[data-theme="dark"] .leaflet-control-attribution,
+[data-theme="dark"] .leaflet-popup-content-wrapper,
+[data-theme="dark"] .leaflet-popup-tip {
+  background: rgba(23, 28, 34, 0.92) !important;
+}
+
+[data-theme="dark"] .weather-marker {
+  border-color: var(--surface-container-lowest);
 }
 
 .leaflet-popup-close-button {
