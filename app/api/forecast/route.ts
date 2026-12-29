@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { ForecastData } from "@/lib/types/weather.types";
+import { handleWeatherError } from "@/lib/services/weatherService";
+import { OpenMeteoService } from "@/lib/services/openMeteoService";
 import {
-  WeatherService,
-  handleWeatherError,
-} from "@/lib/services/weatherService";
-import { mapForecastData } from "@/lib/utils/weatherMapper";
+  applyLocationMeta,
+  mapForecastData,
+} from "@/lib/utils/openMeteoMapper";
 import { weatherCache, generateCacheKey } from "@/lib/utils/cache";
 import { DEFAULT_LOCATION } from "@/lib/constants/weather.constants";
 
@@ -11,14 +13,16 @@ import { DEFAULT_LOCATION } from "@/lib/constants/weather.constants";
  * GET /api/forecast
  * Obtiene el pronóstico extendido (5 días, cada 3 horas)
  *
+ * Proveedor: Open-Meteo (no requiere API key)
+ *
  * Query params:
  *  - lat: Latitud (opcional, default: Buenos Aires)
  *  - lon: Longitud (opcional, default: Buenos Aires)
+ *  - name: Nombre de la ubicación (opcional)
+ *  - country: País de la ubicación (opcional)
  */
 export async function GET(request: NextRequest) {
   try {
-    WeatherService.validateAPIKey();
-
     const searchParams = request.nextUrl.searchParams;
     const latParam = searchParams.get("lat");
     const lonParam = searchParams.get("lon");
@@ -34,6 +38,8 @@ export async function GET(request: NextRequest) {
       !Number.isFinite(Number(lonParam))
         ? DEFAULT_LOCATION.lon
         : Number(lonParam);
+    const name = searchParams.get("name")?.trim();
+    const country = searchParams.get("country")?.trim();
 
     if (
       !Number.isFinite(lat) ||
@@ -51,22 +57,22 @@ export async function GET(request: NextRequest) {
 
     const cacheKey = generateCacheKey("forecast", lat, lon);
 
-    const cached = weatherCache.get(cacheKey);
+    const cached = weatherCache.get<ForecastData>(cacheKey);
     if (cached) {
-      return NextResponse.json(cached, {
+      return NextResponse.json(applyLocationMeta(cached, name, country), {
         headers: {
           "X-Cache": "HIT",
         },
       });
     }
 
-    const rawData = await WeatherService.getForecast({ lat, lon });
+    const rawData = await OpenMeteoService.forecast({ lat, lon });
 
-    const forecastData = mapForecastData(rawData);
+    const baseForecastData = mapForecastData(rawData);
 
-    weatherCache.set(cacheKey, forecastData);
+    weatherCache.set(cacheKey, baseForecastData);
 
-    return NextResponse.json(forecastData, {
+    return NextResponse.json(applyLocationMeta(baseForecastData, name, country), {
       headers: {
         "X-Cache": "MISS",
       },

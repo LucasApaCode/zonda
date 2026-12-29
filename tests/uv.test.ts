@@ -1,16 +1,14 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { calculateApproximateUV } from "@/lib/utils/uv";
-import { WeatherService } from "@/lib/services/weatherService";
+import { OpenMeteoService } from "@/lib/services/openMeteoService";
 import { weatherCache } from "@/lib/utils/cache";
 import { GET } from "@/app/api/uv-index/route";
-import { makeCurrentResponse } from "./helpers/fixtures";
+import type { OpenMeteoForecastResponse } from "@/lib/services/openMeteoService";
 
-vi.mock("@/lib/services/weatherService", () => ({
-  WeatherService: {
-    getCurrentWeather: vi.fn(),
+vi.mock("@/lib/services/openMeteoService", () => ({
+  OpenMeteoService: {
+    forecast: vi.fn(),
   },
 }));
 
@@ -128,37 +126,54 @@ describe("calculateApproximateUV", () => {
   });
 });
 
-describe("uv-index route extraction", () => {
-  it("imports the UV approximation from lib/utils/uv", () => {
-    const routeSource = readFileSync(
-      path.join(process.cwd(), "app/api/uv-index/route.ts"),
-      "utf8",
-    );
+describe("uv-index route (Open-Meteo)", () => {
+  function forecastFixture(): OpenMeteoForecastResponse {
+    const now = Math.floor(Date.now() / 1000);
+    const hourSlot = now - 60;
+    const dayStart = Math.floor(now / 86400) * 86400;
+    return {
+      latitude: -33.45,
+      longitude: -70.67,
+      utc_offset_seconds: 0,
+      timezone: "UTC",
+      hourly: { time: [hourSlot], uv_index: [5.5] },
+      daily: { time: [dayStart], uv_index_max: [8] },
+    };
+  }
 
-    expect(routeSource).toContain('from "@/lib/utils/uv"');
-    expect(routeSource).not.toContain("function calculateApproximateUV");
-  });
-
-  it("keeps route behavior unchanged for a zero-length day", async () => {
-    const dt = 1700000000;
-    vi.mocked(WeatherService.getCurrentWeather).mockResolvedValue(
-      makeCurrentResponse({
-        dt,
-        sys: { country: "CL", sunrise: dt, sunset: dt },
-      }),
+  it("returns the mapped Open-Meteo UV index with isApproximation false", async () => {
+    vi.mocked(OpenMeteoService.forecast).mockResolvedValue(
+      forecastFixture(),
     );
 
     const request = new NextRequest(
-      "http://localhost/api/uv-index?lat=10&lon=20",
+      "http://localhost/api/uv-index?lat=-33.45&lon=-70.67",
     );
     const response = await GET(request);
     const body = await response.json();
 
     expect(response.status).toBe(200);
     expect(body).toMatchObject({
-      value: 0,
-      level: "Bajo",
-      isApproximation: true,
+      value: 5.5,
+      maxValue: 8,
+      isApproximation: false,
     });
+    expect(typeof body.level).toBe("string");
+    expect(typeof body.timestamp).toBe("number");
+  });
+
+  it("returns 500 when the upstream forecast call fails", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(OpenMeteoService.forecast).mockRejectedValue(
+      new Error("upstream down"),
+    );
+
+    const request = new NextRequest(
+      "http://localhost/api/uv-index?lat=10&lon=20",
+    );
+    const response = await GET(request);
+
+    expect(response.status).toBe(500);
+    errorSpy.mockRestore();
   });
 });

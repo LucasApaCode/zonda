@@ -133,7 +133,9 @@ export default function PronosticoPage() {
             </h1>
             <p className="text-on-surface-variant mt-2 text-lg">
               {forecast
-                ? `${forecast.location}, ${forecast.country}`
+                ? forecast.country
+                  ? `${forecast.location}, ${forecast.country}`
+                  : forecast.location
                 : locationName}
             </p>
           </div>
