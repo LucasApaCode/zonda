@@ -59,11 +59,11 @@ Origin: user-approved "Bloque 3b" (CV features) after blocks 1, 2 and 3a.
 
 | ID | Spec | Route | Commit | Status |
 |----|------|-------|--------|--------|
-| T1 | S1, S2 | worker block3b-state | commit 1 | pending |
-| T2 | S3, S4 | worker block3b-ui | commit 2 | pending |
-| T3 | S5, S6 | worker block3b-pages-pwa | commit 3 | pending |
-| T4 | S7, S8 | worker block3b-ci-docs | commit 4 | pending |
-| T5 | all | parent: npm test, lint, typecheck, build, HTTP smoke | — | pending |
+| T1 | S1, S2 | worker block3b-state | 4915a5a | done |
+| T2 | S3, S4 | worker block3b-ui | 82056c0 | done |
+| T3 | S5, S6 | worker block3b-pages-pwa + lifestyle tips worker | 3b0ee68 | done |
+| T4 | S7, S8 | worker block3b-ci-docs | 1d36290 | done |
+| T5 | all | parent: npm test, lint, typecheck, build, HTTP smoke | — | done |
 | T6 | all | independent verify + native review | — | pending |
 
 ## Log
@@ -91,3 +91,16 @@ Origin: user-approved "Bloque 3b" (CV features) after blocks 1, 2 and 3a.
 - `ServiceWorkerRegistrar` registers only in production to avoid stale dev caches.
 - Tests for new logic: `tests/useFavorites.test.ts`, extended `tests/locationContext.test.tsx`, strengthened `tests/tilesRoute.test.ts`.
 - `.env.local` stays private material (never read or inspected).
+
+### L5 — verification evidence (parent, T5)
+
+- `npm test`: 10 test files, 108 tests passed.
+- `npm run lint` (`eslint . --max-warnings=0`): exit 0.
+- `npm run typecheck`: exit 0.
+- `npm run build`: exit 0.
+- HTTP smoke against `next dev` (real key loaded by the server only): `/`, `/pronostico`, `/mapa`, `/alertas`, `/offline` → 200; `/manifest.webmanifest` → 200 `application/manifest+json` containing "Zonda"; `/sw.js` → 200 `application/javascript`; `/api/weather` and `/api/uv-index` → 200; `/api/tiles/temp_new/2/1/1` → 200 `image/png`; dev log `appid=REDACTED` twice, zero raw key; no leftover dev server on 312x.
+- S5 gap fixed during the block: `lifestyleTips` descriptions now use an optional temperature formatter (default Celsius output preserved); `/alertas` passes `formatTemp` and `unit`; tests cover °F output.
+
+### L6 — commit slice boundary
+
+Block 3b authored change: 4 commits `4915a5a`, `82056c0`, `3b0ee68`, `1d36290` (plus this docs commit) on `feat/block3b-features` (1438 authored lines, over the ~400-line guidance; delivery shape is the user's decision when publishing).
