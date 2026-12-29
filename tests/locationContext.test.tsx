@@ -315,7 +315,7 @@ describe("LocationContext", () => {
     expect(errorCallbacks).toHaveLength(1);
 
     await act(async () => {
-      errorCallbacks[0]({} as GeolocationPositionError);
+      errorCallbacks[0]({ code: 1 } as GeolocationPositionError);
     });
 
     expect(storedLocation()).toEqual({
@@ -336,6 +336,27 @@ describe("LocationContext", () => {
       `${DEFAULT_LOCATION.lat},${DEFAULT_LOCATION.lon}`,
     );
     expect(screen.getByTestId("name").textContent).toBe(DEFAULT_LOCATION.name);
+  });
+
+  it("does not persist on a transient geolocation error so later mounts retry", async () => {
+    const { getCurrentPosition, errorCallbacks } = installGeolocation();
+
+    const firstMount = renderLocation();
+
+    expect(getCurrentPosition).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      errorCallbacks[0]({ code: 3 } as GeolocationPositionError);
+    });
+
+    expect(storedLocation()).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    firstMount.unmount();
+
+    renderLocation();
+
+    expect(getCurrentPosition).toHaveBeenCalledTimes(2);
   });
 
   it("throws when useLocation is used outside a LocationProvider", () => {

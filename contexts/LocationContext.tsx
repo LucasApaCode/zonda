@@ -208,11 +208,13 @@ export function LocationProvider({ children }: LocationProviderProps) {
             }
           });
       },
-      () => {
+      (error) => {
         if (cancelled || token !== selectionTokenRef.current) return;
 
-        // Persistir la ubicación actual/por defecto para que los próximos
-        // montajes no vuelvan a intentar geolocalización.
+        // Solo la denegación explícita persiste la ubicación actual para no
+        // volver a pedir geolocalización; timeouts y fallos transitorios
+        // dejan el storage limpio para reintentar en el próximo montaje.
+        if (error?.code !== 1) return;
         store.set(store.getSnapshot());
       },
       { timeout: 8000 },
