@@ -307,6 +307,7 @@ export interface ForecastData {
   daily: DailyForecast[];
   location: string;
   country: string;
+  timezone: number;
 }
 
 /**

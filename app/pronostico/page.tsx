@@ -7,13 +7,46 @@ import {
   TemperatureTrendSkeleton,
   MetricCardSkeleton,
 } from "@/components/SkeletonLoader";
-import { ErrorState, InlineError } from "@/components/ErrorState";
+import { ErrorState } from "@/components/ErrorState";
 import { useLocation } from "@/contexts/LocationContext";
 import { useTemperatureUnit } from "@/contexts/TemperatureUnitContext";
+import type { ForecastData } from "@/lib/types/weather.types";
+
+function getAxisTicks(
+  daily: ForecastData["daily"],
+  formatTemp: (celsius: number) => number,
+): number[] {
+  const temps = daily.flatMap((day) => [
+    formatTemp(day.temp.high),
+    formatTemp(day.temp.low),
+  ]);
+
+  const min = Math.floor(Math.min(...temps));
+  const max = Math.ceil(Math.max(...temps));
+  const paddedMin = min === max ? min - 1 : min;
+  const paddedMax = min === max ? max + 1 : max;
+
+  const roughStep = (paddedMax - paddedMin) / 4;
+  const magnitude = 10 ** Math.floor(Math.log10(roughStep));
+  const normalized = roughStep / magnitude;
+  const niceStep =
+    [1, 2, 5, 10].find((candidate) => candidate >= normalized) ?? 10;
+  const step = Math.max(1, niceStep * magnitude);
+
+  const axisMin = Math.floor(paddedMin / step) * step;
+  const axisMax = Math.ceil(paddedMax / step) * step;
+
+  const ticks: number[] = [];
+  for (let value = axisMax; value >= axisMin - 1e-6; value -= step) {
+    ticks.push(Math.round(value));
+  }
+
+  return ticks.length > 1 ? ticks : [axisMax, axisMin];
+}
 
 export default function PronosticoPage() {
-  const { location } = useLocation();
-  const { unit, formatTemp } = useTemperatureUnit();
+  const { location, locationName } = useLocation();
+  const { formatTemp } = useTemperatureUnit();
 
   const {
     data: forecast,
@@ -25,7 +58,11 @@ export default function PronosticoPage() {
     lon: location.lon,
   });
 
-  const { data: uv } = useUVIndex({ lat: location.lat, lon: location.lon });
+  const {
+    data: uv,
+    error: uvError,
+    refetch: refetchUV,
+  } = useUVIndex({ lat: location.lat, lon: location.lon });
 
   const calculateAverages = () => {
     if (!forecast?.daily || forecast.daily.length === 0) return null;
@@ -63,6 +100,23 @@ export default function PronosticoPage() {
   };
 
   const trendData = getTemperatureTrendData();
+  const axisTicks =
+    forecast?.daily && forecast.daily.length > 0
+      ? getAxisTicks(forecast.daily, formatTemp)
+      : [];
+
+  const updatedAtTimestamp =
+    forecast?.hourly?.[0]?.timestamp ??
+    forecast?.daily?.[0]?.timestamp ??
+    null;
+
+  const formatUpdatedAt = (timestamp: number, timezoneOffset: number) =>
+    new Date((timestamp + timezoneOffset) * 1000).toLocaleTimeString("es-CL", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+      timeZone: "UTC",
+    });
 
   return (
     <>
@@ -80,14 +134,19 @@ export default function PronosticoPage() {
             <p className="text-on-surface-variant mt-2 text-lg">
               {forecast
                 ? `${forecast.location}, ${forecast.country}`
-                : "Santiago, Chile"}
+                : locationName}
             </p>
           </div>
           <div className="flex gap-3">
-            <div className="bg-surface-low px-4 py-2 rounded-full flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-tertiary-fixed"></span>
-              <span className="text-sm font-semibold">Actualizado hace 4m</span>
-            </div>
+            {updatedAtTimestamp !== null && forecast && (
+              <div className="bg-surface-low px-4 py-2 rounded-full flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-tertiary-fixed"></span>
+                <span className="text-sm font-semibold">
+                  Actualizado a las{" "}
+                  {formatUpdatedAt(updatedAtTimestamp, forecast.timezone)}
+                </span>
+              </div>
+            )}
           </div>
         </header>
 
@@ -142,11 +201,9 @@ export default function PronosticoPage() {
                 <div className="relative h-64 flex items-end justify-between px-2 gap-2">
                   {/* Vertical Axis labels */}
                   <div className="absolute left-0 top-0 bottom-0 flex flex-col justify-between text-[10px] text-on-surface-variant font-bold h-full pr-4 border-r border-outline-variant/10">
-                    <span>35°</span>
-                    <span>30°</span>
-                    <span>25°</span>
-                    <span>20°</span>
-                    <span>15°</span>
+                    {axisTicks.map((tick) => (
+                      <span key={tick}>{tick}°</span>
+                    ))}
                   </div>
 
                   {/* Graph Bars */}
@@ -211,13 +268,28 @@ export default function PronosticoPage() {
                       {uv ? `/ ${uv.maxValue}` : ""}
                     </span>
                   </div>
-                  <p className="text-xs text-on-surface-variant mt-2 font-medium">
-                    {uv
-                      ? uv.isApproximation
-                        ? `${uv.recommendation} (estimado)`
-                        : uv.recommendation
-                      : "Cargando..."}
-                  </p>
+                  {uvError ? (
+                    <div className="mt-2 flex items-center gap-2">
+                      <p className="text-xs text-error font-medium">
+                        No se pudo cargar el índice UV
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => refetchUV()}
+                        className="text-xs font-bold text-primary hover:underline"
+                      >
+                        Reintentar
+                      </button>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-on-surface-variant mt-2 font-medium">
+                      {uv
+                        ? uv.isApproximation
+                          ? `${uv.recommendation} (estimado)`
+                          : uv.recommendation
+                        : "Cargando..."}
+                    </p>
+                  )}
                 </div>
 
                 {/* Wind Flow */}
@@ -242,25 +314,6 @@ export default function PronosticoPage() {
                 </div>
               </section>
 
-              {/* Feature Alert Banner */}
-              <div className="bg-primary p-8 rounded-xl flex items-center justify-between text-on-primary overflow-hidden relative">
-                <div className="relative z-10">
-                  <h3 className="font-[family-name:var(--font-manrope)] text-xl font-bold mb-2">
-                    Monitoreo de Clima Severo
-                  </h3>
-                  <p className="text-on-primary opacity-80 max-w-md">
-                    Nuestros modelos meteorológicos están siguiendo un frente
-                    frío acercándose desde el sur. Habilita alertas prioritarias
-                    para tu región.
-                  </p>
-                  <button className="mt-6 bg-white text-primary px-6 py-3 rounded-full font-bold text-sm active:scale-95 transition-all hover:bg-white/90">
-                    Habilitar Alertas
-                  </button>
-                </div>
-                <span className="material-symbols-outlined absolute -right-8 -bottom-8 text-[120px] opacity-10 rotate-12">
-                  rainy
-                </span>
-              </div>
             </div>
 
             {/* Right Column: Vertical 5-Day List */}

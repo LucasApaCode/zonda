@@ -258,6 +258,7 @@ export function mapForecastData(
     daily: mapDailyForecast(data),
     location: data.city.name,
     country: data.city.country,
+    timezone: data.city.timezone,
   };
 }
 
