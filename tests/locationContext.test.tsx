@@ -108,6 +108,7 @@ beforeEach(() => {
     value: createMemoryStorage(),
     configurable: true,
   });
+  window.history.replaceState(null, "", "/");
   fetchMock.mockReset();
   fetchMock.mockRejectedValue(new Error("fetch was not stubbed in this test"));
   vi.stubGlobal("fetch", fetchMock);
@@ -363,5 +364,140 @@ describe("LocationContext", () => {
     expect(() => render(<LocationProbe />)).toThrow(
       "useLocation must be used within a LocationProvider",
     );
+  });
+
+  it("adopts a valid permalink location over stored data and skips geolocation (S2)", () => {
+    const { getCurrentPosition } = installGeolocation();
+    window.localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        location: { lat: -33.0472, lon: -71.6127 },
+        name: "Valparaíso",
+      }),
+    );
+    window.history.replaceState(
+      null,
+      "",
+      "/mapa?vista=lluvia&lat=-33.4489&lon=-70.6693&name=Santiago%2C%20Chile",
+    );
+
+    renderLocation();
+
+    expect(screen.getByTestId("coords").textContent).toBe(
+      "-33.4489,-70.6693",
+    );
+    expect(screen.getByTestId("name").textContent).toBe("Santiago, Chile");
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+    expect(storedLocation()).toEqual({
+      location: { lat: -33.4489, lon: -70.6693 },
+      name: "Santiago, Chile",
+    });
+
+    const params = new URLSearchParams(window.location.search);
+    expect(window.location.pathname).toBe("/mapa");
+    expect(params.get("vista")).toBe("lluvia");
+    expect(params.get("lat")).toBe("-33.4489");
+    expect(params.get("lon")).toBe("-70.6693");
+    expect(params.get("name")).toBe("Santiago, Chile");
+  });
+
+  it("uses a coordinate fallback name when a permalink omits name (S2)", () => {
+    const { getCurrentPosition } = installGeolocation();
+    window.history.replaceState(null, "", "/?lat=-33.4489&lon=-70.6693");
+
+    renderLocation();
+
+    expect(screen.getByTestId("coords").textContent).toBe(
+      "-33.4489,-70.6693",
+    );
+    expect(screen.getByTestId("name").textContent).toBe("-33.45, -70.67");
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "?lat=91&lon=0",
+    "?lat=-91&lon=0",
+    "?lat=0&lon=181",
+    "?lat=0&lon=-181",
+    "?lat=abc&lon=0",
+    "?lat=0&lon=abc",
+    "?lat=1&lon=Infinity",
+    "?lat=1",
+    "?lon=2",
+    "?lat=&lon=2",
+    "?lat=1&lon=",
+  ])("ignores invalid permalink %s and runs the normal flow (S2)", (search) => {
+    const { getCurrentPosition } = installGeolocation();
+    window.history.replaceState(null, "", `/${search}`);
+
+    renderLocation();
+
+    expect(getCurrentPosition).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("coords").textContent).toBe(
+      `${DEFAULT_LOCATION.lat},${DEFAULT_LOCATION.lon}`,
+    );
+    expect(screen.getByTestId("name").textContent).toBe(DEFAULT_LOCATION.name);
+  });
+
+  it("honors a valid stored location when the permalink is invalid (S2)", () => {
+    const { getCurrentPosition } = installGeolocation();
+    window.localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        location: { lat: -33.0472, lon: -71.6127 },
+        name: "Valparaíso",
+      }),
+    );
+    window.history.replaceState(null, "", "/?lat=200&lon=-71.6127");
+
+    renderLocation();
+
+    expect(screen.getByTestId("coords").textContent).toBe(
+      "-33.0472,-71.6127",
+    );
+    expect(screen.getByTestId("name").textContent).toBe("Valparaíso");
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+  });
+
+  it("updates the URL query on city selection while preserving other params (S2)", () => {
+    installGeolocation();
+    window.history.replaceState(null, "", "/?foo=bar");
+
+    renderLocation();
+    fireEvent.click(screen.getByRole("button", { name: "Seleccionar Lima" }));
+
+    const params = new URLSearchParams(window.location.search);
+    expect(window.location.pathname).toBe("/");
+    expect(params.get("foo")).toBe("bar");
+    expect(params.get("lat")).toBe("-12.0464");
+    expect(params.get("lon")).toBe("-77.0428");
+    expect(params.get("name")).toBe("Lima");
+  });
+
+  it("updates the URL query when geolocation commits a location and name (S2)", async () => {
+    const { successCallbacks } = installGeolocation();
+    const deferred = createDeferred<Response>();
+    fetchMock.mockImplementation(() => deferred.promise);
+    window.history.replaceState(null, "", "/?foo=bar");
+
+    renderLocation();
+
+    await act(async () => {
+      successCallbacks[0](makePosition(-33.4489, -70.6693));
+    });
+
+    let params = new URLSearchParams(window.location.search);
+    expect(params.get("foo")).toBe("bar");
+    expect(params.get("lat")).toBe("-33.4489");
+    expect(params.get("lon")).toBe("-70.6693");
+    expect(params.get("name")).toBe("-33.45, -70.67");
+
+    await act(async () => {
+      deferred.resolve(jsonResponse({ location: "Santiago", country: "CL" }));
+      await flushPromises();
+    });
+
+    params = new URLSearchParams(window.location.search);
+    expect(params.get("name")).toBe("Santiago, CL");
   });
 });

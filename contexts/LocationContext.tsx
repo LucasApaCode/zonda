@@ -104,6 +104,46 @@ function readStoredLocation(): StoredLocationRead {
   }
 }
 
+function readPermalinkLocation(): LocationState | null {
+  if (typeof window === "undefined") return null;
+
+  const params = new URLSearchParams(window.location.search);
+  const rawLat = params.get("lat");
+  const rawLon = params.get("lon");
+  if (rawLat === null || rawLon === null) return null;
+  if (rawLat.trim() === "" || rawLon.trim() === "") return null;
+
+  const lat = Number(rawLat);
+  const lon = Number(rawLon);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
+
+  const rawName = params.get("name");
+  const name =
+    rawName !== null && rawName.trim() !== ""
+      ? rawName
+      : `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
+
+  return { location: { lat, lon }, name };
+}
+
+function updateLocationUrl(state: LocationState): void {
+  if (typeof window === "undefined") return;
+
+  const params = new URLSearchParams(window.location.search);
+  params.set("lat", String(state.location.lat));
+  params.set("lon", String(state.location.lon));
+  params.set("name", state.name);
+
+  const query = params.toString();
+  const nextUrl = `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`;
+  try {
+    window.history.replaceState(null, "", nextUrl);
+  } catch (error) {
+    console.error("[LocationContext] Error updating URL:", error);
+  }
+}
+
 function createLocationStore(): LocationStore {
   const stored = readStoredLocation();
   let state: LocationState =
@@ -122,6 +162,7 @@ function createLocationStore(): LocationStore {
     },
     set: (next) => {
       state = next;
+      updateLocationUrl(next);
       try {
         window.localStorage.setItem(
           STORAGE_KEY,
@@ -155,6 +196,13 @@ export function LocationProvider({ children }: LocationProviderProps) {
       } catch (error) {
         console.error("[LocationContext] Error clearing localStorage:", error);
       }
+    }
+
+    const permalink = readPermalinkLocation();
+    if (permalink !== null) {
+      selectionTokenRef.current += 1;
+      store.set(permalink);
+      return;
     }
 
     if (store.storedStatus !== "absent") return;
