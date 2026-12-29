@@ -5,8 +5,10 @@ import {
   useContext,
   useState,
   useCallback,
-  ReactNode,
+  useRef,
   useEffect,
+  useSyncExternalStore,
+  ReactNode,
 } from "react";
 import { DEFAULT_LOCATION } from "@/lib/constants/weather.constants";
 import type { Coordinates, CitySearchResult } from "@/lib/types/weather.types";
@@ -16,6 +18,19 @@ interface LocationContextType {
   locationName: string;
   setLocation: (coords: Coordinates, name?: string) => void;
   selectCity: (city: CitySearchResult) => void;
+}
+
+interface LocationState {
+  location: Coordinates;
+  name: string;
+}
+
+interface LocationStore {
+  storedStatus: StoredLocationRead["status"];
+  getSnapshot: () => LocationState;
+  getServerSnapshot: () => LocationState;
+  subscribe: (listener: () => void) => () => void;
+  set: (state: LocationState) => void;
 }
 
 const LocationContext = createContext<LocationContextType | undefined>(
@@ -28,97 +43,202 @@ interface LocationProviderProps {
 
 const STORAGE_KEY = "atmospheric-location";
 
+const DEFAULT_STATE: LocationState = {
+  location: {
+    lat: DEFAULT_LOCATION.lat,
+    lon: DEFAULT_LOCATION.lon,
+  },
+  name: DEFAULT_LOCATION.name,
+};
+
+type StoredLocationRead =
+  | { status: "valid"; state: LocationState }
+  | { status: "invalid" }
+  | { status: "absent" };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function readStoredLocation(): StoredLocationRead {
+  if (typeof window === "undefined") return { status: "absent" };
+
+  let raw: string | null;
+  try {
+    raw = window.localStorage.getItem(STORAGE_KEY);
+  } catch (error) {
+    console.error("[LocationContext] Error reading localStorage:", error);
+    return { status: "absent" };
+  }
+
+  if (raw === null) return { status: "absent" };
+
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!isRecord(parsed)) return { status: "invalid" };
+
+    const { location, name } = parsed;
+    if (!isRecord(location)) return { status: "invalid" };
+
+    const { lat, lon } = location;
+    if (
+      typeof lat !== "number" ||
+      !Number.isFinite(lat) ||
+      typeof lon !== "number" ||
+      !Number.isFinite(lon) ||
+      typeof name !== "string"
+    ) {
+      return { status: "invalid" };
+    }
+
+    return {
+      status: "valid",
+      state: {
+        location: { lat, lon },
+        name,
+      },
+    };
+  } catch (error) {
+    console.error("[LocationContext] Error loading from localStorage:", error);
+    return { status: "invalid" };
+  }
+}
+
+function createLocationStore(): LocationStore {
+  const stored = readStoredLocation();
+  let state: LocationState =
+    stored.status === "valid" ? stored.state : DEFAULT_STATE;
+  const listeners = new Set<() => void>();
+
+  return {
+    storedStatus: stored.status,
+    getSnapshot: () => state,
+    getServerSnapshot: () => DEFAULT_STATE,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    set: (next) => {
+      state = next;
+      try {
+        window.localStorage.setItem(
+          STORAGE_KEY,
+          JSON.stringify({ location: next.location, name: next.name }),
+        );
+      } catch (error) {
+        console.error("[LocationContext] Error saving to localStorage:", error);
+      }
+      listeners.forEach((listener) => listener());
+    },
+  };
+}
+
 /**
  * Provider para el estado global de ubicación
  * Persiste en localStorage para mantener entre navegaciones
  */
 export function LocationProvider({ children }: LocationProviderProps) {
-  const [location, setLocationState] = useState<Coordinates>({
-    lat: DEFAULT_LOCATION.lat,
-    lon: DEFAULT_LOCATION.lon,
-  });
-  const [locationName, setLocationName] = useState<string>(
-    DEFAULT_LOCATION.name,
+  const [store] = useState(createLocationStore);
+  const state = useSyncExternalStore(
+    store.subscribe,
+    store.getSnapshot,
+    store.getServerSnapshot,
   );
-  const [isHydrated, setIsHydrated] = useState(false);
+  const selectionTokenRef = useRef(0);
 
   useEffect(() => {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored) {
+    if (store.storedStatus === "invalid") {
       try {
-        const { location: storedLocation, name } = JSON.parse(stored);
-        setLocationState(storedLocation);
-        setLocationName(name);
-        setIsHydrated(true);
-        return;
+        window.localStorage.removeItem(STORAGE_KEY);
       } catch (error) {
-        console.error(
-          "[LocationContext] Error loading from localStorage:",
-          error,
-        );
-        localStorage.removeItem(STORAGE_KEY);
-        setIsHydrated(true);
-        return;
+        console.error("[LocationContext] Error clearing localStorage:", error);
       }
     }
 
-    if (!navigator.geolocation) {
-      setIsHydrated(true);
-      return;
-    }
+    if (store.storedStatus !== "absent") return;
+    if (typeof navigator === "undefined" || !navigator.geolocation) return;
+
+    const token = ++selectionTokenRef.current;
+    const controller = new AbortController();
+    let cancelled = false;
 
     navigator.geolocation.getCurrentPosition(
       (position) => {
+        if (cancelled || token !== selectionTokenRef.current) return;
+
         const { latitude: lat, longitude: lon } = position.coords;
+        const fallbackName = `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
 
-        setLocationState({ lat, lon });
-        setIsHydrated(true);
-
-        fetch(`/api/weather?lat=${lat}&lon=${lon}`)
-          .then((res) => res.json())
-          .then((data) => {
-            if (data?.location && data?.country) {
-              setLocationName(`${data.location}, ${data.country}`);
-            }
+        fetch(`/api/weather?lat=${lat}&lon=${lon}`, {
+          signal: controller.signal,
+        })
+          .then((res) => {
+            if (cancelled || token !== selectionTokenRef.current) return null;
+            if (!res.ok) return null;
+            return res.json();
           })
-          .catch(() => {
-            setLocationName(`${lat.toFixed(2)}, ${lon.toFixed(2)}`);
+          .then((data) => {
+            if (cancelled || token !== selectionTokenRef.current) return;
+            if (data === null) return;
+
+            const name =
+              data?.location && data?.country
+                ? `${data.location}, ${data.country}`
+                : fallbackName;
+
+            store.set({ location: { lat, lon }, name });
+          })
+          .catch((error) => {
+            if (cancelled || token !== selectionTokenRef.current) return;
+            if ((error as Error).name === "AbortError") return;
+
+            store.set({ location: { lat, lon }, name: fallbackName });
           });
       },
-      () => {
-        setIsHydrated(true);
-      },
+      () => {},
       { timeout: 8000 },
     );
-  }, []);
 
-  useEffect(() => {
-    if (isHydrated) {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({ location, name: locationName }),
-      );
-    }
-  }, [location, locationName, isHydrated]);
+    return () => {
+      cancelled = true;
+      selectionTokenRef.current += 1;
+      controller.abort();
+    };
+  }, [store]);
 
-  const setLocation = useCallback((coords: Coordinates, name?: string) => {
-    setLocationState(coords);
-    if (name) {
-      setLocationName(name);
-    }
-  }, []);
+  const setLocation = useCallback(
+    (coords: Coordinates, name?: string) => {
+      selectionTokenRef.current += 1;
+      const current = store.getSnapshot();
+      store.set({
+        location: coords,
+        name: name ?? current.name,
+      });
+    },
+    [store],
+  );
 
-  const selectCity = useCallback((city: CitySearchResult) => {
-    setLocationState({
-      lat: city.lat,
-      lon: city.lon,
-    });
-    setLocationName(city.name);
-  }, []);
+  const selectCity = useCallback(
+    (city: CitySearchResult) => {
+      selectionTokenRef.current += 1;
+      store.set({
+        location: { lat: city.lat, lon: city.lon },
+        name: city.name,
+      });
+    },
+    [store],
+  );
 
   return (
     <LocationContext.Provider
-      value={{ location, locationName, setLocation, selectCity }}
+      value={{
+        location: state.location,
+        locationName: state.name,
+        setLocation,
+        selectCity,
+      }}
     >
       {children}
     </LocationContext.Provider>
