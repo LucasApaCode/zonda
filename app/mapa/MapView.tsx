@@ -8,7 +8,13 @@ import {
   getWeatherTileUrl,
   type WeatherLayer,
 } from "@/lib/constants/map.constants";
-import { useEffect, useImperativeHandle, forwardRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  forwardRef,
+  useRef,
+} from "react";
 import { fixLeafletDefaultIcon } from "@/lib/utils/leafletConfig";
 
 export interface MapViewHandle {
@@ -55,23 +61,32 @@ function MapController({ onMapReady }: { onMapReady: (map: L.Map) => void }) {
 const MapView = forwardRef<MapViewHandle, MapViewProps>(
   ({ center, zoom, activeLayer }, ref) => {
     const weatherTileUrl = getWeatherTileUrl(activeLayer);
-    let mapInstance: L.Map | null = null;
+    const mapInstanceRef = useRef<L.Map | null>(null);
 
     useEffect(() => {
       fixLeafletDefaultIcon();
     }, []);
 
-    useImperativeHandle(ref, () => ({
-      zoomIn: () => {
-        if (mapInstance) mapInstance.zoomIn();
-      },
-      zoomOut: () => {
-        if (mapInstance) mapInstance.zoomOut();
-      },
-      flyToLocation: (lat: number, lon: number) => {
-        if (mapInstance) mapInstance.flyTo([lat, lon], mapInstance.getZoom());
-      },
-    }));
+    const handleMapReady = useCallback((map: L.Map) => {
+      mapInstanceRef.current = map;
+    }, []);
+
+    useImperativeHandle(
+      ref,
+      () => ({
+        zoomIn: () => {
+          mapInstanceRef.current?.zoomIn();
+        },
+        zoomOut: () => {
+          mapInstanceRef.current?.zoomOut();
+        },
+        flyToLocation: (lat: number, lon: number) => {
+          const map = mapInstanceRef.current;
+          if (map) map.flyTo([lat, lon], map.getZoom());
+        },
+      }),
+      [],
+    );
 
     return (
       <MapContainer
@@ -105,11 +120,7 @@ const MapView = forwardRef<MapViewHandle, MapViewProps>(
         <MapUpdater center={center} />
 
         {/* Controlador del mapa */}
-        <MapController
-          onMapReady={(map) => {
-            mapInstance = map;
-          }}
-        />
+        <MapController onMapReady={handleMapReady} />
       </MapContainer>
     );
   },

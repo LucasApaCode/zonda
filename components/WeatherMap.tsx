@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import {
   MapContainer,
   TileLayer,
@@ -14,6 +14,11 @@ import L from "leaflet";
 import { CloudRain, Maximize2 } from "lucide-react";
 import { MAP_CONFIG, getWeatherTileUrl } from "@/lib/constants/map.constants";
 import { fixLeafletDefaultIcon } from "@/lib/utils/leafletConfig";
+
+// Fix para los iconos de Leaflet: debe aplicarse antes de crear los marcadores.
+// El componente se carga solo en el cliente (dynamic ssr:false); el helper
+// ignora el render en servidor.
+fixLeafletDefaultIcon();
 
 const customIcon = L.divIcon({
   className: "custom-marker",
@@ -74,22 +79,7 @@ export default function WeatherMap({
   location = "Santiago",
   className = "",
 }: WeatherMapProps) {
-  const [isClient, setIsClient] = useState(false);
-  const [lastUpdated, setLastUpdated] = useState<string>("");
-
   const center: [number, number] = [lat, lon];
-
-  useEffect(() => {
-    setIsClient(true);
-    fixLeafletDefaultIcon();
-    const now = new Date();
-    const minutes = Math.floor(Math.random() * 5) + 1;
-    setLastUpdated(`Actualizado hace ${minutes}m`);
-  }, []);
-
-  if (!isClient) {
-    return <WeatherMapSkeleton />;
-  }
 
   return (
     <div
@@ -148,7 +138,6 @@ export default function WeatherMap({
       <div className="absolute bottom-6 left-6 right-6 flex justify-between items-center text-white z-20">
         <div className="font-[family-name:var(--font-manrope)]">
           <h4 className="font-bold text-lg">Radar del Área</h4>
-          <p className="text-xs opacity-80">{lastUpdated}</p>
         </div>
         <Link
           href="/mapa"
@@ -157,38 +146,6 @@ export default function WeatherMap({
         >
           <Maximize2 size={20} />
         </Link>
-      </div>
-    </div>
-  );
-}
-
-/**
- * Skeleton loader para el mapa
- */
-function WeatherMapSkeleton() {
-  return (
-    <div className="relative h-[400px] rounded-xl overflow-hidden bg-surface-variant animate-pulse">
-      <div className="w-full h-full bg-gradient-to-br from-primary/20 to-secondary/10 flex items-center justify-center">
-        <div className="text-center text-on-surface-variant">
-          <div className="w-12 h-12 mx-auto mb-4 rounded-full bg-surface-high"></div>
-          <div className="h-4 w-32 bg-surface-high rounded mx-auto mb-2"></div>
-          <div className="h-3 w-24 bg-surface-high rounded mx-auto opacity-70"></div>
-        </div>
-      </div>
-
-      {/* Badge skeleton */}
-      <div className="absolute top-4 left-4 bg-white/20 p-2 rounded-full flex items-center gap-2">
-        <div className="w-4 h-4 bg-white/30 rounded"></div>
-        <div className="w-24 h-3 bg-white/30 rounded"></div>
-      </div>
-
-      {/* Footer skeleton */}
-      <div className="absolute bottom-6 left-6 right-6 flex justify-between items-center">
-        <div>
-          <div className="h-5 w-32 bg-white/30 rounded mb-2"></div>
-          <div className="h-3 w-24 bg-white/20 rounded"></div>
-        </div>
-        <div className="w-11 h-11 bg-white/20 rounded-full"></div>
       </div>
     </div>
   );

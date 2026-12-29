@@ -14,7 +14,7 @@ interface CacheEntry<T> {
  * Usa un Map para almacenar datos con TTL configurable
  */
 class SimpleCache {
-  private cache: Map<string, CacheEntry<any>>;
+  private cache: Map<string, CacheEntry<unknown>>;
   private ttl: number;
 
   constructor(ttlMinutes?: number) {
@@ -171,7 +171,7 @@ export function generateCacheKey(
   endpoint: string,
   lat: number,
   lon: number,
-  params?: Record<string, any>,
+  params?: Record<string, unknown>,
 ): string {
   const roundedLat = lat.toFixed(4);
   const roundedLon = lon.toFixed(4);

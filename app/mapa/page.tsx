@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useRef, useMemo } from "react";
 import dynamic from "next/dynamic";
 import { useLocation } from "@/contexts/LocationContext";
 import { useTemperatureUnit } from "@/contexts/TemperatureUnitContext";
@@ -20,7 +20,14 @@ import {
 } from "lucide-react";
 import type { MapViewHandle } from "./MapView";
 
-const MapView = dynamic(() => import("./MapView"), { ssr: false });
+const MapView = dynamic(() => import("./MapView"), {
+  ssr: false,
+  loading: () => (
+    <div className="h-screen w-full flex items-center justify-center bg-background">
+      <div className="text-on-surface-variant">Cargando mapa...</div>
+    </div>
+  ),
+});
 
 type LayerOption = {
   id: WeatherLayer;
@@ -43,12 +50,11 @@ export default function MapaPage() {
     lon: location.lon,
   });
   const [activeLayer, setActiveLayer] = useState<WeatherLayer>("PRECIPITATION");
-  const [isClient, setIsClient] = useState(false);
   const mapRef = useRef<MapViewHandle>(null);
-
-  useEffect(() => {
-    setIsClient(true);
-  }, []);
+  const mapCenter = useMemo<[number, number]>(
+    () => [location.lat, location.lon],
+    [location.lat, location.lon],
+  );
 
   const handleMyLocation = () => {
     if (!navigator.geolocation) {
@@ -69,20 +75,12 @@ export default function MapaPage() {
     );
   };
 
-  if (!isClient) {
-    return (
-      <div className="h-screen w-full flex items-center justify-center bg-background">
-        <div className="text-on-surface-variant">Cargando mapa...</div>
-      </div>
-    );
-  }
-
   return (
     <div className="h-[calc(100vh-5rem)] mt-20 w-full relative overflow-hidden bg-surface-variant">
       {/* Mapa fullscreen */}
       <MapView
         ref={mapRef}
-        center={[location.lat, location.lon]}
+        center={mapCenter}
         zoom={MAP_CONFIG.ZOOM.DEFAULT}
         activeLayer={activeLayer}
       />

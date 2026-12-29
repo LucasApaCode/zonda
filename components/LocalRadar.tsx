@@ -1,10 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
 import type { Map as LeafletMap } from "leaflet";
 import { getWeatherTileUrl } from "@/lib/constants/map.constants";
 import { fixLeafletDefaultIcon } from "@/lib/utils/leafletConfig";
+
+// Fix para los iconos de Leaflet: debe aplicarse antes de crear los marcadores.
+// El componente se carga solo en el cliente (dynamic ssr:false); el helper
+// ignora el render en servidor.
+fixLeafletDefaultIcon();
 
 // Importar dinámicamente para evitar SSR
 const MapContainer = dynamic(
@@ -31,32 +36,13 @@ interface LocalRadarProps {
  * Solo muestra capa de precipitación sin controles interactivos
  */
 export function LocalRadar({ lat, lon, height = "h-64" }: LocalRadarProps) {
-  const [isMounted, setIsMounted] = useState(false);
   const mapRef = useRef<LeafletMap | null>(null);
-
-  useEffect(() => {
-    setIsMounted(true);
-    // Fix para los iconos de Leaflet
-    fixLeafletDefaultIcon();
-  }, []);
 
   useEffect(() => {
     if (mapRef.current && lat && lon) {
       mapRef.current.setView([lat, lon], 11);
     }
   }, [lat, lon]);
-
-  if (!isMounted) {
-    return (
-      <div
-        className={`${height} bg-surface-container rounded-xl animate-pulse flex items-center justify-center`}
-      >
-        <span className="text-on-surface-variant text-sm">
-          Cargando mapa...
-        </span>
-      </div>
-    );
-  }
 
   return (
     <div
