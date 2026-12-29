@@ -5,12 +5,61 @@ const TILES_CACHE = `${CACHE_PREFIX}tiles-${CACHE_VERSION}`;
 const ASSETS_CACHE = `${CACHE_PREFIX}assets-${CACHE_VERSION}`;
 const APP_SHELL = ["/", "/pronostico", "/mapa", "/alertas", "/offline"];
 
+function extractStaticAssetUrls(html) {
+  const urls = new Set();
+  const re = /\/_next\/static\/[^"'\\\s)]+/g;
+  let match;
+  while ((match = re.exec(html)) !== null) {
+    urls.add(match[0]);
+  }
+  return Array.from(urls);
+}
+
+// Precarga en el install los chunks JS/CSS que referencian las rutas
+// precacheadas, para que un offline inmediato tras instalar el service worker
+// no sirva HTML sin sus assets de hidratación.
+async function precacheStaticAssets() {
+  const assetsCache = await caches.open(ASSETS_CACHE);
+  const cachedPaths = new Set(
+    (await assetsCache.keys()).map((request) => new URL(request.url).pathname),
+  );
+  const urls = new Set();
+
+  await Promise.all(
+    APP_SHELL.map(async (route) => {
+      try {
+        const response = await fetch(route);
+        if (!response.ok) return;
+        const html = await response.text();
+        for (const url of extractStaticAssetUrls(html)) urls.add(url);
+      } catch {
+        // Una ruta que no responde durante la instalación se reintenta luego.
+      }
+    }),
+  );
+
+  await Promise.all(
+    Array.from(urls)
+      .filter((url) => !cachedPaths.has(url))
+      .map(async (url) => {
+        try {
+          const response = await fetch(url);
+          if (response.ok) await assetsCache.put(url, response);
+        } catch {
+          // El handler de fetch reintenta el cacheo al usarla.
+        }
+      }),
+  );
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches
-      .open(SHELL_CACHE)
-      .then((cache) => cache.addAll(APP_SHELL))
-      .then(() => self.skipWaiting()),
+    (async () => {
+      const cache = await caches.open(SHELL_CACHE);
+      await cache.addAll(APP_SHELL);
+      await precacheStaticAssets();
+      await self.skipWaiting();
+    })(),
   );
 });
 
