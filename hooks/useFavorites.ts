@@ -19,6 +19,7 @@ const EMPTY: FavoriteCity[] = [];
 
 let cachedRaw: string | null | undefined;
 let cachedFavorites: FavoriteCity[] = EMPTY;
+let unpersisted = false;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -59,6 +60,19 @@ function parseFavorites(raw: string | null): FavoriteCity[] {
   return favorites.length === 0 ? EMPTY : favorites;
 }
 
+function mergeById(
+  stored: FavoriteCity[],
+  inMemory: FavoriteCity[],
+): FavoriteCity[] {
+  const merged = [...stored];
+  for (const item of inMemory) {
+    if (!merged.some((candidate) => candidate.id === item.id)) {
+      merged.push(item);
+    }
+  }
+  return merged;
+}
+
 function readFavorites(): FavoriteCity[] {
   if (typeof window === "undefined") return EMPTY;
 
@@ -67,29 +81,18 @@ function readFavorites(): FavoriteCity[] {
     raw = window.localStorage.getItem(STORAGE_KEY);
   } catch (error) {
     console.error("[useFavorites] Error reading from localStorage:", error);
-    return EMPTY;
+    return cachedFavorites;
   }
 
   if (cachedRaw === raw) return cachedFavorites;
+
+  const stored = parseFavorites(raw);
+  // Si la última escritura propia falló, la memoria tiene favoritos sin
+  // persistir: se fusionan con lo que haya en storage en vez de perderse.
+  const next = unpersisted ? mergeById(stored, cachedFavorites) : stored;
   cachedRaw = raw;
-  cachedFavorites = parseFavorites(raw);
-  return cachedFavorites;
-}
-
-function readLatestFavorites(): FavoriteCity[] {
-  if (typeof window === "undefined") return EMPTY;
-
-  let raw: string | null;
-  try {
-    raw = window.localStorage.getItem(STORAGE_KEY);
-  } catch (error) {
-    console.error("[useFavorites] Error reading from localStorage:", error);
-    return EMPTY;
-  }
-
-  cachedRaw = raw;
-  cachedFavorites = parseFavorites(raw);
-  return cachedFavorites;
+  cachedFavorites = next;
+  return next;
 }
 
 function writeFavorites(next: FavoriteCity[]): void {
@@ -98,9 +101,12 @@ function writeFavorites(next: FavoriteCity[]): void {
     const raw = JSON.stringify(next);
     window.localStorage.setItem(STORAGE_KEY, raw);
     cachedRaw = raw;
+    unpersisted = false;
   } catch (error) {
     console.error("[useFavorites] Error saving to localStorage:", error);
-    cachedRaw = undefined;
+    // Se conserva cachedRaw: si storage no cambió, readFavorites devuelve la
+    // lista en memoria con los favoritos todavía sin persistir.
+    unpersisted = true;
   }
   window.dispatchEvent(new Event(CHANGE_EVENT));
 }
@@ -132,7 +138,7 @@ export function useFavorites() {
 
   const addFavorite = useCallback((city: FavoriteCityInput) => {
     const id = makeFavoriteId(city.lat, city.lon);
-    const current = readLatestFavorites();
+    const current = readFavorites();
     const next = [
       ...current.filter((item) => item.id !== id),
       {
@@ -147,7 +153,7 @@ export function useFavorites() {
   }, []);
 
   const removeFavorite = useCallback((id: string) => {
-    const current = readLatestFavorites();
+    const current = readFavorites();
     writeFavorites(current.filter((item) => item.id !== id));
   }, []);
 

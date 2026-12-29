@@ -267,4 +267,30 @@ describe("useFavorites", () => {
       },
     ]);
   });
+
+  it("keeps unsaved favorites when a previous write failed and another add follows", () => {
+    const storage = createMemoryStorage();
+    const originalSetItem = storage.setItem.bind(storage);
+    let failWrites = true;
+    storage.setItem = (key: string, value: string) => {
+      if (failWrites) throw new Error("quota");
+      originalSetItem(key, value);
+    };
+    Object.defineProperty(window, "localStorage", {
+      value: storage,
+      configurable: true,
+    });
+
+    const { result } = renderHook(() => useFavorites());
+    act(() => {
+      result.current.addFavorite(makeCity({ name: "A", lat: 1, lon: 1 }));
+    });
+    expect(result.current.favorites.map((f) => f.name)).toEqual(["A"]);
+
+    failWrites = false;
+    act(() => {
+      result.current.addFavorite(makeCity({ name: "B", lat: 2, lon: 2 }));
+    });
+    expect(result.current.favorites.map((f) => f.name)).toEqual(["A", "B"]);
+  });
 });
