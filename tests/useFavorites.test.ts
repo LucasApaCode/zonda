@@ -293,4 +293,64 @@ describe("useFavorites", () => {
     });
     expect(result.current.favorites.map((f) => f.name)).toEqual(["A", "B"]);
   });
+
+  it("does not resurrect a favorite removed by another tab while a local write is pending", () => {
+    const storage = createMemoryStorage();
+    const originalSetItem = storage.setItem.bind(storage);
+    let failWrites = true;
+    storage.setItem = (key: string, value: string) => {
+      if (failWrites) throw new Error("quota");
+      originalSetItem(key, value);
+    };
+    originalSetItem(
+      STORAGE_KEY,
+      JSON.stringify([
+        { id: "b,0", name: "B", country: "CL", lat: 0, lon: 0 },
+        { id: "c,0", name: "C", country: "CL", lat: 0, lon: 0 },
+      ]),
+    );
+    Object.defineProperty(window, "localStorage", {
+      value: storage,
+      configurable: true,
+    });
+
+    const { result } = renderHook(() => useFavorites());
+    expect(result.current.favorites.map((f) => f.name)).toEqual(["B", "C"]);
+
+    act(() => {
+      result.current.addFavorite(makeCity({ name: "A", lat: 1, lon: 1 }));
+    });
+
+    // Otra pestaña borra B mientras nuestra escritura de A sigue pendiente.
+    originalSetItem(
+      STORAGE_KEY,
+      JSON.stringify([{ id: "c,0", name: "C", country: "CL", lat: 0, lon: 0 }]),
+    );
+
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: STORAGE_KEY }));
+    });
+
+    expect(result.current.favorites.map((f) => f.name)).toEqual(["C", "A"]);
+
+    failWrites = false;
+    act(() => {
+      result.current.addFavorite(makeCity({ name: "D", lat: 4, lon: 4 }));
+    });
+    expect(result.current.favorites.map((f) => f.name)).toEqual([
+      "C",
+      "A",
+      "D",
+    ]);
+    expect(storedFavorites()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: "A" }),
+        expect.objectContaining({ name: "C" }),
+        expect.objectContaining({ name: "D" }),
+      ]),
+    );
+    expect(
+      (storedFavorites() as Array<{ name: string }>).some((f) => f.name === "B"),
+    ).toBe(false);
+  });
 });
