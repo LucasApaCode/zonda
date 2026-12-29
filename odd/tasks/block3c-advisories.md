@@ -55,10 +55,10 @@ Origin: user asked to resolve the six non-blocking advisories from the approved 
 
 | ID | Spec | Route | Commit | Status |
 |----|------|-------|--------|--------|
-| T1 | S3, S4, S5 | worker block3c-sw | commit 1 | pending |
-| T2 | S1, S2, S6 | worker block3c-ui-state | commit 2 | pending |
-| T3 | all | parent: npm test, lint, typecheck, build | — | pending |
-| T4 | all | native review (RDD on) | — | pending |
+| T1 | S3, S4, S5 | worker block3c-sw | e615c91 | done |
+| T2 | S1, S2, S6 | worker block3c-ui-state | f0c02b1 | done |
+| T3 | all | parent: npm test, lint, typecheck, build | — | done |
+| T4 | all | native review (RDD on) | — | in progress |
 
 ## Log
 
@@ -76,3 +76,14 @@ Origin: user asked to resolve the six non-blocking advisories from the approved 
 - Task size: large (service worker behavior, tests, UI/state); two workers with disjoint surfaces.
 - Tile cache cap: 80 entries, oldest evicted on put.
 - No new dependencies; no `.env` reads.
+
+### L4 — verification evidence (parent, T3)
+
+- `node --check public/sw.js`: OK.
+- `npm test`: 12 test files, 123 tests passed (9 new service worker tests, 3 new favorites tests).
+- `npm run lint`: exit 0; `npm run typecheck`: exit 0; `npm run build`: exit 0.
+- Worker RED/GREEN evidence for the SW: install rejected on a failing route and tile cache reached 85 entries before the fix; both pass after it.
+
+### L5 — commit slice boundary
+
+Block 3c authored change: 2 commits `e615c91`, `f0c02b1` (761 authored lines with the new test file) on `feat/block3c-advisories`; delivery shape is the user's decision when publishing.
