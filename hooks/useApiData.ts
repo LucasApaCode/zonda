@@ -172,6 +172,16 @@ export function useApiData<T>({
     }
   }, [url, errorMessage, logLabel, missingUrlWarning]);
 
+  // Al pasar de una URL válida a `null` se aborta el request en vuelo y se
+  // invalida su id para que una respuesta tardía no actualice estado.
+  useEffect(() => {
+    if (url !== null) return;
+    requestIdRef.current += 1;
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    setIsLoading(false);
+  }, [url]);
+
   useEffect(() => {
     if (!autoFetch || !url) return;
     void fetchData();

@@ -175,6 +175,13 @@ export function generateCacheKey(
 ): string {
   const roundedLat = lat.toFixed(4);
   const roundedLon = lon.toFixed(4);
-  const paramsStr = params ? JSON.stringify(params) : "";
+  let paramsStr = "";
+  if (params) {
+    const sortedParams: Record<string, unknown> = {};
+    for (const key of Object.keys(params).sort()) {
+      sortedParams[key] = params[key];
+    }
+    paramsStr = JSON.stringify(sortedParams);
+  }
   return `${endpoint}:${roundedLat},${roundedLon}:${paramsStr}`;
 }

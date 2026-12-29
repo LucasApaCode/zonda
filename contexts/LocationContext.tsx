@@ -163,6 +163,7 @@ export function LocationProvider({ children }: LocationProviderProps) {
     const token = ++selectionTokenRef.current;
     const controller = new AbortController();
     let cancelled = false;
+    let nameLookupTimeout: ReturnType<typeof setTimeout> | null = null;
 
     navigator.geolocation.getCurrentPosition(
       (position) => {
@@ -170,6 +171,12 @@ export function LocationProvider({ children }: LocationProviderProps) {
 
         const { latitude: lat, longitude: lon } = position.coords;
         const fallbackName = `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
+
+        // Las coordenadas se comprometen de inmediato: las queries de clima
+        // arrancan con la ubicación del dispositivo sin esperar el lookup.
+        store.set({ location: { lat, lon }, name: fallbackName });
+
+        nameLookupTimeout = setTimeout(() => controller.abort(), 8000);
 
         fetch(`/api/weather?lat=${lat}&lon=${lon}`, {
           signal: controller.signal,
@@ -190,14 +197,26 @@ export function LocationProvider({ children }: LocationProviderProps) {
 
             store.set({ location: { lat, lon }, name });
           })
-          .catch((error) => {
-            if (cancelled || token !== selectionTokenRef.current) return;
-            if ((error as Error).name === "AbortError") return;
-
-            store.set({ location: { lat, lon }, name: fallbackName });
+          .catch(() => {
+            // Un fallo o timeout del lookup deja las coordenadas ya
+            // comprometidas y el nombre de respaldo en su lugar.
+          })
+          .finally(() => {
+            if (nameLookupTimeout !== null) {
+              clearTimeout(nameLookupTimeout);
+              nameLookupTimeout = null;
+            }
           });
       },
-      () => {},
+      (error) => {
+        if (cancelled || token !== selectionTokenRef.current) return;
+
+        // Solo la denegación explícita persiste la ubicación actual para no
+        // volver a pedir geolocalización; timeouts y fallos transitorios
+        // dejan el storage limpio para reintentar en el próximo montaje.
+        if (error?.code !== 1) return;
+        store.set(store.getSnapshot());
+      },
       { timeout: 8000 },
     );
 
@@ -205,6 +224,10 @@ export function LocationProvider({ children }: LocationProviderProps) {
       cancelled = true;
       selectionTokenRef.current += 1;
       controller.abort();
+      if (nameLookupTimeout !== null) {
+        clearTimeout(nameLookupTimeout);
+        nameLookupTimeout = null;
+      }
     };
   }, [store]);
 
