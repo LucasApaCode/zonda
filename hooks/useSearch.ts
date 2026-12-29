@@ -28,13 +28,18 @@ export function useSearch(options: UseSearchOptions = {}): UseSearchResult {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const debounceRef = useRef<NodeJS.Timeout | null>(null);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const requestIdRef = useRef(0);
 
   const fetchResults = useCallback(
     async (searchQuery: string) => {
+      // Cada nueva búsqueda invalida cualquier request anterior
+      const requestId = ++requestIdRef.current;
+
       if (abortControllerRef.current) {
         abortControllerRef.current.abort();
+        abortControllerRef.current = null;
       }
 
       if (searchQuery.length < minChars) {
@@ -46,12 +51,13 @@ export function useSearch(options: UseSearchOptions = {}): UseSearchResult {
       setIsLoading(true);
       setError(null);
 
-      abortControllerRef.current = new AbortController();
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
 
       try {
         const response = await fetch(
           `/api/search?q=${encodeURIComponent(searchQuery)}`,
-          { signal: abortControllerRef.current.signal },
+          { signal: controller.signal },
         );
 
         if (!response.ok) {
@@ -59,15 +65,25 @@ export function useSearch(options: UseSearchOptions = {}): UseSearchResult {
         }
 
         const data: CitySearchResult[] = await response.json();
+
+        // Respuesta obsoleta: no pisa el estado de una búsqueda más reciente
+        if (requestId !== requestIdRef.current) return;
+
         setResults(data);
       } catch (err) {
+        // Error de un request obsoleto: no toca el estado actual
+        if (requestId !== requestIdRef.current) return;
         if ((err as Error).name === "AbortError") {
           return;
         }
         setError("No se pudieron cargar los resultados");
         setResults([]);
       } finally {
-        setIsLoading(false);
+        // Solo el request vigente puede apagar el loading
+        if (requestId === requestIdRef.current) {
+          abortControllerRef.current = null;
+          setIsLoading(false);
+        }
       }
     },
     [minChars],
@@ -79,23 +95,43 @@ export function useSearch(options: UseSearchOptions = {}): UseSearchResult {
 
       if (debounceRef.current) {
         clearTimeout(debounceRef.current);
+        debounceRef.current = null;
       }
 
+      // Mientras el debounce está pendiente hay una búsqueda en curso:
+      // mantener el loading evita mostrar "sin resultados" antes de consultar.
+      setIsLoading(newQuery.length >= minChars);
+
       debounceRef.current = setTimeout(() => {
+        debounceRef.current = null;
         fetchResults(newQuery);
       }, debounceMs);
     },
-    [debounceMs, fetchResults],
+    [debounceMs, fetchResults, minChars],
   );
 
   const clearResults = useCallback(() => {
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
+
+    // Invalida y aborta cualquier request en vuelo
+    requestIdRef.current += 1;
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+
     setResults([]);
     setQueryState("");
+    setIsLoading(false);
     setError(null);
   }, []);
 
   useEffect(() => {
     return () => {
+      requestIdRef.current += 1;
       if (debounceRef.current) {
         clearTimeout(debounceRef.current);
       }

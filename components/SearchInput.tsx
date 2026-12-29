@@ -5,6 +5,8 @@ import { Search, MapPin, Loader2, X } from "lucide-react";
 import { useSearch } from "@/hooks/useSearch";
 import type { CitySearchResult } from "@/lib/types/weather.types";
 
+const MIN_CHARS = 2;
+
 interface SearchInputProps {
   onSelectCity: (city: CitySearchResult) => void;
   placeholder?: string;
@@ -24,10 +26,11 @@ export default function SearchInput({
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const { query, setQuery, results, isLoading, clearResults } = useSearch({
-    debounceMs: 300,
-    minChars: 2,
-  });
+  const { query, setQuery, results, isLoading, error, clearResults } =
+    useSearch({
+      debounceMs: 300,
+      minChars: MIN_CHARS,
+    });
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -43,24 +46,35 @@ export default function SearchInput({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  useEffect(() => {
-    if (results.length > 0 && query.length >= 2) {
-      setIsOpen(true);
-      setSelectedIndex(-1);
-    }
-  }, [results, query]);
+  // El dropdown se abre en cuanto la consulta alcanza el mínimo de caracteres
+  const showDropdown = isOpen && query.length >= MIN_CHARS;
+
+  const handleChange = (value: string) => {
+    setQuery(value);
+    setSelectedIndex(-1);
+    setIsOpen(value.length >= MIN_CHARS);
+  };
 
   const handleSelectCity = (city: CitySearchResult) => {
     onSelectCity(city);
     clearResults();
     setIsOpen(false);
+    setSelectedIndex(-1);
     if (inputRef.current) {
       inputRef.current.value = "";
     }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (!isOpen || results.length === 0) return;
+    if (!showDropdown) return;
+
+    if (e.key === "Escape") {
+      setIsOpen(false);
+      setSelectedIndex(-1);
+      return;
+    }
+
+    if (results.length === 0) return;
 
     switch (e.key) {
       case "ArrowDown":
@@ -79,16 +93,13 @@ export default function SearchInput({
           handleSelectCity(results[selectedIndex]);
         }
         break;
-      case "Escape":
-        setIsOpen(false);
-        setSelectedIndex(-1);
-        break;
     }
   };
 
   const handleClear = () => {
     clearResults();
     setIsOpen(false);
+    setSelectedIndex(-1);
     if (inputRef.current) {
       inputRef.current.value = "";
       inputRef.current.focus();
@@ -113,8 +124,10 @@ export default function SearchInput({
           type="text"
           className="bg-surface-high border-none rounded-full py-2 pl-10 pr-10 text-sm w-32 sm:w-48 md:w-64 focus:ring-2 focus:ring-primary/20 focus:bg-surface-lowest transition-all outline-none"
           placeholder={placeholder}
-          onChange={(e) => setQuery(e.target.value)}
-          onFocus={() => results.length > 0 && setIsOpen(true)}
+          onChange={(e) => handleChange(e.target.value)}
+          onFocus={() =>
+            query.length >= MIN_CHARS && setIsOpen(true)
+          }
           onKeyDown={handleKeyDown}
           autoComplete="off"
         />
@@ -128,7 +141,7 @@ export default function SearchInput({
         )}
       </div>
 
-      {isOpen && (results.length > 0 || (query.length >= 2 && !isLoading)) && (
+      {showDropdown && (
         <div className="absolute top-full left-0 right-0 mt-2 bg-surface-lowest rounded-xl shadow-ambient overflow-hidden z-50 border border-outline-variant/10">
           {results.length > 0 ? (
             <ul className="py-2 max-h-64 overflow-y-auto">
@@ -165,6 +178,17 @@ export default function SearchInput({
                 </li>
               ))}
             </ul>
+          ) : error ? (
+            <div className="px-4 py-6 text-center">
+              <p className="text-sm text-error font-medium">{error}</p>
+              <p className="text-xs mt-1 text-on-surface-variant">
+                Intenta nuevamente
+              </p>
+            </div>
+          ) : isLoading ? (
+            <div className="px-4 py-6 text-center text-on-surface-variant">
+              <p className="text-sm">Buscando ciudades...</p>
+            </div>
           ) : (
             <div className="px-4 py-6 text-center text-on-surface-variant">
               <p className="text-sm">No se encontraron ciudades</p>

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { usePathname } from 'next/navigation';
+import Link from 'next/link';
 import SearchInput from '@/components/SearchInput';
 import { Menu, X } from 'lucide-react';
 import { useLocation } from '@/contexts/LocationContext';
@@ -27,14 +28,14 @@ export default function Navbar() {
     <nav className="fixed top-0 w-full z-50 bg-white/80 backdrop-blur-3xl shadow-sm">
       <div className="relative flex justify-between items-center h-20 px-8 w-full max-w-[1440px] mx-auto">
         <div className="flex items-center gap-8">
-          <a href="/" className="text-2xl font-bold tracking-tighter text-on-surface font-[family-name:var(--font-manrope)]">
+          <Link href="/" className="text-2xl font-bold tracking-tighter text-on-surface font-[family-name:var(--font-manrope)]">
             Zonda
-          </a>
+          </Link>
           <div className="hidden md:flex items-center gap-6 font-[family-name:var(--font-manrope)] text-sm font-medium tracking-tight">
             {navLinks.map((link) => {
               const isActive = pathname === link.href;
               return (
-                <a
+                <Link
                   key={link.id}
                   href={link.href}
                   className={
@@ -44,7 +45,7 @@ export default function Navbar() {
                   }
                 >
                   {link.label}
-                </a>
+                </Link>
               );
             })}
           </div>
@@ -83,7 +84,7 @@ export default function Navbar() {
           {navLinks.map((link) => {
             const isActive = pathname === link.href;
             return (
-              <a
+              <Link
                 key={link.id}
                 href={link.href}
                 onClick={() => setMenuOpen(false)}
@@ -94,7 +95,7 @@ export default function Navbar() {
                 }
               >
                 {link.label}
-              </a>
+              </Link>
             );
           })}
         </div>

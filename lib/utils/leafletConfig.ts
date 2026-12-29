@@ -7,7 +7,7 @@ import L from "leaflet";
 export function fixLeafletDefaultIcon() {
   if (typeof window === "undefined") return;
 
-  delete (L.Icon.Default.prototype as any)._getIconUrl;
+  Reflect.deleteProperty(L.Icon.Default.prototype, "_getIconUrl");
 
   L.Icon.Default.mergeOptions({
     iconRetinaUrl: "/marker-icon-2x.png",
