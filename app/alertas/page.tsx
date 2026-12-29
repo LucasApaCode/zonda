@@ -80,8 +80,8 @@ export default function AlertsPage() {
     [alerts, highPriorityAlert],
   );
   const lifestyleTips = useMemo(
-    () => generateLifestyleTips(weather, aqi, uv),
-    [weather, aqi, uv],
+    () => generateLifestyleTips(weather, aqi, uv, formatTemp, unit),
+    [weather, aqi, uv, formatTemp, unit],
   );
 
   const isLoading = weatherLoading || aqiLoading || uvLoading;
