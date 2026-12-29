@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import { handleWeatherError } from "@/lib/services/weatherService";
+import { OpenMeteoService } from "@/lib/services/openMeteoService";
 import {
-  WeatherService,
-  handleWeatherError,
-} from "@/lib/services/weatherService";
-import { mapForecastData } from "@/lib/utils/weatherMapper";
+  mapForecastData,
+  type OpenMeteoLocationMeta,
+} from "@/lib/utils/openMeteoMapper";
 import { weatherCache, generateCacheKey } from "@/lib/utils/cache";
 import { DEFAULT_LOCATION } from "@/lib/constants/weather.constants";
 
@@ -11,14 +12,16 @@ import { DEFAULT_LOCATION } from "@/lib/constants/weather.constants";
  * GET /api/forecast
  * Obtiene el pronóstico extendido (5 días, cada 3 horas)
  *
+ * Proveedor: Open-Meteo (no requiere API key)
+ *
  * Query params:
  *  - lat: Latitud (opcional, default: Buenos Aires)
  *  - lon: Longitud (opcional, default: Buenos Aires)
+ *  - name: Nombre de la ubicación (opcional)
+ *  - country: País de la ubicación (opcional)
  */
 export async function GET(request: NextRequest) {
   try {
-    WeatherService.validateAPIKey();
-
     const searchParams = request.nextUrl.searchParams;
     const latParam = searchParams.get("lat");
     const lonParam = searchParams.get("lon");
@@ -34,6 +37,10 @@ export async function GET(request: NextRequest) {
       !Number.isFinite(Number(lonParam))
         ? DEFAULT_LOCATION.lon
         : Number(lonParam);
+    const name = searchParams.get("name")?.trim();
+    const country = searchParams.get("country")?.trim();
+    const locationMeta: OpenMeteoLocationMeta | undefined =
+      name || country ? { name, country } : undefined;
 
     if (
       !Number.isFinite(lat) ||
@@ -60,9 +67,9 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    const rawData = await WeatherService.getForecast({ lat, lon });
+    const rawData = await OpenMeteoService.forecast({ lat, lon });
 
-    const forecastData = mapForecastData(rawData);
+    const forecastData = mapForecastData(rawData, locationMeta);
 
     weatherCache.set(cacheKey, forecastData);
 

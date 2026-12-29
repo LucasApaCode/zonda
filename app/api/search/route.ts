@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { WeatherService } from "@/lib/services/weatherService";
-import type { CitySearchResult } from "@/lib/types/weather.types";
+import { OpenMeteoService } from "@/lib/services/openMeteoService";
+import { mapCityResults } from "@/lib/utils/openMeteoMapper";
 
 /**
  * GET /api/search
- * Busca ciudades por nombre usando la API de Geocoding de OpenWeatherMap
+ * Busca ciudades por nombre usando la API de Geocoding de Open-Meteo
  *
  * Query params:
  *  - q: Término de búsqueda (requerido, mínimo 2 caracteres)
@@ -23,20 +23,9 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    WeatherService.validateAPIKey();
+    const geocoding = await OpenMeteoService.geocoding(query, limit);
 
-    const results = await WeatherService.searchCities(query, limit);
-
-    const cities: CitySearchResult[] = results.map((city) => ({
-      name: city.name,
-      country: city.country,
-      state: city.state,
-      lat: city.lat,
-      lon: city.lon,
-      displayName: city.state
-        ? `${city.name}, ${city.state}, ${city.country}`
-        : `${city.name}, ${city.country}`,
-    }));
+    const cities = mapCityResults(geocoding);
 
     return NextResponse.json(cities);
   } catch (error) {

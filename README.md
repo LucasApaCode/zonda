@@ -1,6 +1,6 @@
 # Zonda — Weather Dashboard
 
-Aplicación web de clima en tiempo real, construida con Next.js 16 y conectada a la API de OpenWeatherMap. Diseñada con un enfoque editorial y minimalista.
+Aplicación web de clima en tiempo real, construida con Next.js 16 y conectada a la API de Open-Meteo. Diseñada con un enfoque editorial y minimalista.
 
 ## Vistas
 
@@ -17,7 +17,8 @@ Aplicación web de clima en tiempo real, construida con Next.js 16 y conectada a
 - **Lenguaje:** TypeScript
 - **Estilos:** Tailwind CSS v4
 - **Mapas:** Leaflet + React-Leaflet
-- **API:** OpenWeatherMap (clima actual, pronóstico 5 días, calidad del aire, geocoding)
+- **API:** Open-Meteo (clima actual, pronóstico 5 días, calidad del aire, índice UV y geocoding; sin API key)
+- **Mapas:** tiles de OpenWeatherMap (opcionales, requieren `OPENWEATHER_API_KEY`)
 
 ## Funcionalidades
 
@@ -35,18 +36,21 @@ Aplicación web de clima en tiempo real, construida con Next.js 16 y conectada a
 
 ## Configuración
 
+Open-Meteo es el proveedor principal de datos meteorológicos (clima actual, pronóstico, calidad del aire, índice UV y búsqueda de ciudades) y **no requiere API key**. Solo las capas de mapa usan OpenWeatherMap a través del proxy de tiles `/api/tiles`, por lo que su clave es opcional.
+
 Crea un archivo `.env.local` en la raíz del proyecto con las siguientes variables:
 
 ```env
+# Opcional: solo para las capas de mapa (tiles). Sin esta clave, las capas de mapa no están disponibles.
 OPENWEATHER_API_KEY=tu_api_key
 NEXT_PUBLIC_DEFAULT_LAT=-33.4489
 NEXT_PUBLIC_DEFAULT_LON=-70.6693
 CACHE_TTL_MINUTES=5
 ```
 
-`OPENWEATHER_API_KEY` es una variable **solo de servidor**: se usa en las rutas API y en el proxy de tiles `/api/tiles`, y nunca se expone al cliente. No la prefijes con `NEXT_PUBLIC_`.
+`OPENWEATHER_API_KEY` es una variable **solo de servidor**: se usa únicamente en el proxy de tiles `/api/tiles` y nunca se expone al cliente. No la prefijes con `NEXT_PUBLIC_`. Si no la configuras (o la clave no es válida), el resto de la aplicación funciona con normalidad y las capas de mapa quedan deshabilitadas.
 
-Puedes obtener una API key gratuita en [openweathermap.org](https://openweathermap.org/api).
+Puedes obtener una API key gratuita en [openweathermap.org](https://openweathermap.org/api) si quieres habilitar las capas de mapa.
 
 ## Instalación y uso
 

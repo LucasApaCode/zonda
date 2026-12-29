@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import {
-  WeatherService,
-  handleWeatherError,
-} from "@/lib/services/weatherService";
-import { mapAirQuality } from "@/lib/utils/weatherMapper";
+import { handleWeatherError } from "@/lib/services/weatherService";
+import { OpenMeteoService } from "@/lib/services/openMeteoService";
+import { mapAirQuality } from "@/lib/utils/openMeteoMapper";
 import { weatherCache, generateCacheKey } from "@/lib/utils/cache";
 import { DEFAULT_LOCATION } from "@/lib/constants/weather.constants";
 
@@ -11,14 +9,14 @@ import { DEFAULT_LOCATION } from "@/lib/constants/weather.constants";
  * GET /api/air-quality
  * Obtiene la calidad del aire actual
  *
+ * Proveedor: Open-Meteo (no requiere API key)
+ *
  * Query params:
  *  - lat: Latitud (opcional, default: Buenos Aires)
  *  - lon: Longitud (opcional, default: Buenos Aires)
  */
 export async function GET(request: NextRequest) {
   try {
-    WeatherService.validateAPIKey();
-
     const searchParams = request.nextUrl.searchParams;
     const latParam = searchParams.get("lat");
     const lonParam = searchParams.get("lon");
@@ -60,7 +58,7 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    const rawData = await WeatherService.getAirPollution({ lat, lon });
+    const rawData = await OpenMeteoService.airQuality({ lat, lon });
 
     const airQualityData = mapAirQuality(rawData);
 

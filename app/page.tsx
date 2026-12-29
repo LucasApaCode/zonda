@@ -102,7 +102,8 @@ export default function Home() {
                     location_on
                   </span>
                   <h2 className="font-[family-name:var(--font-manrope)] text-xl font-semibold text-on-surface">
-                    {weather.location}, {weather.country}
+                    {weather.location}
+                    {weather.country ? `, ${weather.country}` : ""}
                   </h2>
                 </div>
 
