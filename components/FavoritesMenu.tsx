@@ -10,6 +10,18 @@ interface FavoritesMenuProps {
   panelAlign?: 'left' | 'right';
 }
 
+function splitLocationName(locationName: string): {
+  baseName: string;
+  country: string;
+} {
+  const parts = locationName.split(', ');
+  const last = parts[parts.length - 1];
+  if (parts.length > 1 && /^[A-Z]{2}$/.test(last)) {
+    return { baseName: parts.slice(0, -1).join(', '), country: last };
+  }
+  return { baseName: locationName, country: '' };
+}
+
 export default function FavoritesMenu({
   className = '',
   panelAlign = 'right',
@@ -48,12 +60,10 @@ export default function FavoritesMenu({
       removeFavorite(currentId);
       return;
     }
-    const country = locationName.includes(', ')
-      ? locationName.split(', ').slice(1).join(', ')
-      : '';
+    const { baseName, country } = splitLocationName(locationName);
     const favorite: FavoriteCity = {
       id: currentId,
-      name: locationName,
+      name: baseName,
       country,
       lat: location.lat,
       lon: location.lon,

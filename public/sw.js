@@ -2,6 +2,7 @@ const CACHE_PREFIX = "zonda-";
 const CACHE_VERSION = "v1";
 const SHELL_CACHE = `${CACHE_PREFIX}shell-${CACHE_VERSION}`;
 const TILES_CACHE = `${CACHE_PREFIX}tiles-${CACHE_VERSION}`;
+const ASSETS_CACHE = `${CACHE_PREFIX}assets-${CACHE_VERSION}`;
 const APP_SHELL = ["/", "/pronostico", "/mapa", "/alertas", "/offline"];
 
 self.addEventListener("install", (event) => {
@@ -24,7 +25,8 @@ self.addEventListener("activate", (event) => {
               (key) =>
                 key.startsWith(CACHE_PREFIX) &&
                 key !== SHELL_CACHE &&
-                key !== TILES_CACHE,
+                key !== TILES_CACHE &&
+                key !== ASSETS_CACHE,
             )
             .map((key) => caches.delete(key)),
         ),
@@ -56,9 +58,24 @@ async function networkFirstNavigation(request) {
   }
 }
 
+async function cacheFirstStatic(request) {
+  const cache = await caches.open(ASSETS_CACHE);
+  const cached = await cache.match(request);
+  if (cached) return cached;
+  try {
+    const response = await fetch(request);
+    if (response.ok) {
+      await cache.put(request, response.clone());
+    }
+    return response;
+  } catch {
+    return cached || Response.error();
+  }
+}
+
 function staleWhileRevalidate(event, request) {
-  const cachePromise = caches.open(TILES_CACHE);
-  const networkPromise = cachePromise.then(async (cache) => {
+  const networkPromise = (async () => {
+    const cache = await caches.open(TILES_CACHE);
     try {
       const response = await fetch(request);
       if (response.ok && isImageResponse(response)) {
@@ -69,14 +86,18 @@ function staleWhileRevalidate(event, request) {
       const cached = await cache.match(request);
       return cached || Response.error();
     }
-  });
+  })();
+
+  // waitUntil se invoca de forma sincrónica durante el dispatch del evento;
+  // hacerlo dentro de un callback async provoca InvalidStateError.
+  event.waitUntil(
+    networkPromise.then(() => undefined).catch(() => undefined),
+  );
 
   event.respondWith(
-    cachePromise.then(async (cache) => {
+    caches.open(TILES_CACHE).then(async (cache) => {
       const cached = await cache.match(request);
-      if (!cached) return networkPromise;
-      event.waitUntil(networkPromise.then(() => undefined).catch(() => undefined));
-      return cached;
+      return cached || networkPromise;
     }),
   );
 }
@@ -90,6 +111,13 @@ self.addEventListener("fetch", (event) => {
 
   if (url.pathname.startsWith("/api/tiles/")) {
     staleWhileRevalidate(event, request);
+    return;
+  }
+
+  // Assets del build de Next: cache-first para que las rutas cacheadas
+  // puedan hidratar y renderizar sin red.
+  if (url.pathname.startsWith("/_next/static/")) {
+    event.respondWith(cacheFirstStatic(request));
     return;
   }
 

@@ -15,6 +15,7 @@ type ShareStatus = 'idle' | 'copied' | 'error';
 function ShareButton({ className = "" }: { className?: string }) {
   const [status, setStatus] = useState<ShareStatus>('idle');
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { location, locationName } = useLocation();
 
   useEffect(() => {
     return () => {
@@ -50,7 +51,13 @@ function ShareButton({ className = "" }: { className?: string }) {
   };
 
   const handleShare = async () => {
-    const url = window.location.href;
+    // El enlace siempre lleva la ubicación actual, aunque la URL visible no
+    // la haya sincronizado todavía (p. ej. tras navegar entre rutas).
+    const params = new URLSearchParams(window.location.search);
+    params.set("lat", String(location.lat));
+    params.set("lon", String(location.lon));
+    params.set("name", locationName);
+    const url = `${window.location.origin}${window.location.pathname}?${params.toString()}${window.location.hash}`;
     if (
       typeof navigator !== 'undefined' &&
       navigator.clipboard &&

@@ -182,11 +182,27 @@ function createLocationStore(): LocationStore {
  */
 export function LocationProvider({ children }: LocationProviderProps) {
   const [store] = useState(createLocationStore);
+  // Se captura el permalink en el primer render, antes de que la URL se
+  // sincronice con la ubicación activa, para no confundir un enlace entrante
+  // con el estado que nosotros mismos escribimos.
+  const [initialPermalink] = useState<LocationState | null>(() =>
+    readPermalinkLocation(),
+  );
   const state = useSyncExternalStore(
     store.subscribe,
     store.getSnapshot,
     store.getServerSnapshot,
   );
+
+  // Si el provider arranca con una ubicación guardada válida, la URL también
+  // debe reflejarla (el setter no corre en ese caso). Con estado ausente no se
+  // escribe la URL para no convertir la ubicación por defecto en un permalink
+  // que impida reintentar la geolocalización.
+  useEffect(() => {
+    if (store.storedStatus === "valid") {
+      updateLocationUrl(store.getSnapshot());
+    }
+  }, [store, initialPermalink]);
   const selectionTokenRef = useRef(0);
 
   useEffect(() => {
@@ -198,7 +214,7 @@ export function LocationProvider({ children }: LocationProviderProps) {
       }
     }
 
-    const permalink = readPermalinkLocation();
+    const permalink = initialPermalink;
     if (permalink !== null) {
       selectionTokenRef.current += 1;
       store.set(permalink);
@@ -277,7 +293,7 @@ export function LocationProvider({ children }: LocationProviderProps) {
         nameLookupTimeout = null;
       }
     };
-  }, [store]);
+  }, [store, initialPermalink]);
 
   const setLocation = useCallback(
     (coords: Coordinates, name?: string) => {
