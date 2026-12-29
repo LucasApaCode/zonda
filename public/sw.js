@@ -94,7 +94,11 @@ async function networkFirstNavigation(request) {
   try {
     const response = await fetch(request);
     if (response.ok) {
-      await cache.put(request, response.clone());
+      try {
+        await cache.put(request, response.clone());
+      } catch {
+        // La escritura en caché no debe descartar una respuesta válida.
+      }
     }
     return response;
   } catch {
@@ -114,7 +118,11 @@ async function cacheFirstStatic(request) {
   try {
     const response = await fetch(request);
     if (response.ok) {
-      await cache.put(request, response.clone());
+      try {
+        await cache.put(request, response.clone());
+      } catch {
+        // La escritura en caché no debe descartar una respuesta válida.
+      }
     }
     return response;
   } catch {
@@ -128,7 +136,11 @@ function staleWhileRevalidate(event, request) {
     try {
       const response = await fetch(request);
       if (response.ok && isImageResponse(response)) {
-        await cache.put(request, response.clone());
+        try {
+          await cache.put(request, response.clone());
+        } catch {
+          // La escritura en caché no debe descartar una respuesta válida.
+        }
       }
       return response;
     } catch {
