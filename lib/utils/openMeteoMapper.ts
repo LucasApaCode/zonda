@@ -355,6 +355,19 @@ function minOf(values: number[]): number | undefined {
  * Mapear respuesta de Forecast a clima actual para la UI.
  * La visibilidad de Open-Meteo llega en metros y se entrega en km.
  */
+export function applyLocationMeta<
+  T extends { location: string; country: string },
+>(data: T, name?: string, country?: string): T {
+  const hasName = typeof name === "string" && name.trim() !== "";
+  const hasCountry = typeof country === "string" && country.trim() !== "";
+  if (!hasName && !hasCountry) return data;
+  return {
+    ...data,
+    location: hasName ? name.trim() : data.location,
+    country: hasCountry ? country.trim() : data.country,
+  };
+}
+
 export function mapCurrentWeather(
   data: OpenMeteoForecastResponse,
   locationMeta?: OpenMeteoLocationMeta,

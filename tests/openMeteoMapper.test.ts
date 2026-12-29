@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  applyLocationMeta,
   mapAirQuality,
   mapCityResults,
   mapCurrentWeather,
@@ -940,5 +941,15 @@ describe("OpenMeteoService", () => {
       code: "NETWORK_ERROR",
       message: "Request timeout after 5000ms",
     });
+  });
+});
+
+describe("applyLocationMeta", () => {
+  it("applies name and country over a cached base without mutating it", () => {
+    const base = { location: "Santiago", country: "" };
+    const applied = applyLocationMeta(base, "Lima", "PE");
+    expect(applied).toEqual({ location: "Lima", country: "PE" });
+    expect(base).toEqual({ location: "Santiago", country: "" });
+    expect(applyLocationMeta(base, undefined, " ")).toBe(base);
   });
 });

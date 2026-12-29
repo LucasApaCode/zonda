@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { CurrentWeather } from "@/lib/types/weather.types";
 import { handleWeatherError } from "@/lib/services/weatherService";
 import { OpenMeteoService } from "@/lib/services/openMeteoService";
 import {
+  applyLocationMeta,
   mapCurrentWeather,
-  type OpenMeteoLocationMeta,
 } from "@/lib/utils/openMeteoMapper";
 import { weatherCache, generateCacheKey } from "@/lib/utils/cache";
 import { DEFAULT_LOCATION } from "@/lib/constants/weather.constants";
@@ -39,8 +40,6 @@ export async function GET(request: NextRequest) {
         : Number(lonParam);
     const name = searchParams.get("name")?.trim();
     const country = searchParams.get("country")?.trim();
-    const locationMeta: OpenMeteoLocationMeta | undefined =
-      name || country ? { name, country } : undefined;
 
     if (
       !Number.isFinite(lat) ||
@@ -58,9 +57,9 @@ export async function GET(request: NextRequest) {
 
     const cacheKey = generateCacheKey("weather", lat, lon);
 
-    const cached = weatherCache.get(cacheKey);
+    const cached = weatherCache.get<CurrentWeather>(cacheKey);
     if (cached) {
-      return NextResponse.json(cached, {
+      return NextResponse.json(applyLocationMeta(cached, name, country), {
         headers: {
           "X-Cache": "HIT",
         },
@@ -69,11 +68,11 @@ export async function GET(request: NextRequest) {
 
     const rawData = await OpenMeteoService.forecast({ lat, lon });
 
-    const weatherData = mapCurrentWeather(rawData, locationMeta);
+    const baseWeatherData = mapCurrentWeather(rawData);
 
-    weatherCache.set(cacheKey, weatherData);
+    weatherCache.set(cacheKey, baseWeatherData);
 
-    return NextResponse.json(weatherData, {
+    return NextResponse.json(applyLocationMeta(baseWeatherData, name, country), {
       headers: {
         "X-Cache": "MISS",
       },
