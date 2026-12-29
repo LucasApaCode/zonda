@@ -76,10 +76,10 @@ Origin: user-approved continuation of the Zonda review plan ("Bloque 3a: tests +
 
 | ID | Spec | Route | Commit | Status |
 |----|------|-------|--------|--------|
-| T1 | S1, S2, S3 | worker block3a-tests | commit 1 | pending |
-| T2 | S4, S5, S6, S7 | worker block3a-advisories | commit 2 | pending |
-| T3 | S8, S9 | worker block3a-hooktests-ci | commit 3 | pending |
-| T4 | all | parent: npm test, lint, typecheck, build | — | pending |
+| T1 | S1, S2, S3 | worker block3a-tests | 5fb7083 | done |
+| T2 | S4, S5, S6, S7 | worker block3a-advisories | 3d954bc | done |
+| T3 | S8, S9 | worker block3a-hooktests-ci | 2d0d5b3, 8711f00 | done |
+| T4 | all | parent: npm test, lint, typecheck, build | — | done |
 | T5 | all | independent verify (high risk items 5 dependencies + 6 tests) | — | pending |
 
 ## Log
@@ -124,3 +124,16 @@ Origin: user-approved continuation of the Zonda review plan ("Bloque 3a: tests +
 - Round 1 (parallel): worker A = test infra + pure tests (S1-S3), worker B = advisories (S4-S7). Round 2: worker C = hook/context tests + CI + README (S8-S9).
 - Verification: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`; independent `gentle-ai-verify`; native review while RDD is on.
 - `.env.local` stays private material (never read or inspected); CI runs without secrets.
+
+### L10 — verification evidence (parent, T4)
+
+- `npm test`: 9 test files, 74 tests passed, exit 0 (~0.8s).
+- `npm run lint` (`eslint . --max-warnings=0`): exit 0.
+- `npm run typecheck` (`tsc --noEmit`): exit 0.
+- `npm run build`: exit 0 (13 routes).
+- CI workflow inspected: single job, Node 24, push to master + pull_request, npm ci → lint → typecheck → test → build; build runs without env secrets.
+- Decision during T1: parent authorized `lib/utils/cache.ts` to canonicalize `generateCacheKey` params key order (sorted keys, 4-decimal rounding and TTL unchanged); vitest pinned to ^4 because vitest 5 conflicts with the repo's @types/node ^20.
+
+### L11 — commit slice boundary
+
+Block 3a authored change: 5 commits (`5fb7083` tests infra + pure tests, `3d954bc` advisories, `2d0d5b3` hook/context/tile tests, `8711f00` CI + README, this docs commit). The ~400-line guidance is exceeded (test files + lockfile); delivery shape is the user's decision when publishing.
