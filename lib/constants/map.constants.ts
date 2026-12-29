@@ -1,4 +1,4 @@
-import { OPENWEATHER_CONFIG, DEFAULT_LOCATION } from "./weather.constants";
+import { DEFAULT_LOCATION } from "./weather.constants";
 
 /**
  * Configuración del mapa interactivo
@@ -22,7 +22,7 @@ export const MAP_CONFIG = {
   },
 
   WEATHER_TILES: {
-    BASE_URL: "https://tile.openweathermap.org/map",
+    BASE_URL: "/api/tiles",
     LAYERS: {
       PRECIPITATION: "precipitation_new",
       CLOUDS: "clouds_new",
@@ -31,7 +31,7 @@ export const MAP_CONFIG = {
       PRESSURE: "pressure_new",
     },
     getLayerUrl: (layer: string) => {
-      return `https://tile.openweathermap.org/map/${layer}/{z}/{x}/{y}.png?appid=${OPENWEATHER_CONFIG.API_KEY}`;
+      return `/api/tiles/${layer}/{z}/{x}/{y}`;
     },
   },
 

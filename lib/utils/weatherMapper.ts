@@ -14,10 +14,28 @@ import {
 } from "../constants/weather.constants";
 
 /**
- * Formatear fecha en español
+ * Construir la fecha local de la ciudad desplazando el timestamp por el
+ * offset UTC (en segundos) y leyendo con getters UTC.
  */
-function formatDate(timestamp: number): string {
-  const date = new Date(timestamp * 1000);
+function cityDate(timestamp: number, timezoneOffset: number): Date {
+  return new Date((timestamp + timezoneOffset) * 1000);
+}
+
+/**
+ * Clave de día calendario de la ciudad (YYYY-MM-DD)
+ */
+function cityDayKey(timestamp: number, timezoneOffset: number): string {
+  const date = cityDate(timestamp, timezoneOffset);
+  const month = (date.getUTCMonth() + 1).toString().padStart(2, "0");
+  const day = date.getUTCDate().toString().padStart(2, "0");
+  return `${date.getUTCFullYear()}-${month}-${day}`;
+}
+
+/**
+ * Formatear fecha en español (zona horaria de la ciudad)
+ */
+function formatDate(timestamp: number, timezoneOffset: number): string {
+  const date = cityDate(timestamp, timezoneOffset);
   const days = [
     "Domingo",
     "Lunes",
@@ -42,9 +60,9 @@ function formatDate(timestamp: number): string {
     "Diciembre",
   ];
 
-  const dayName = days[date.getDay()];
-  const day = date.getDate();
-  const month = months[date.getMonth()];
+  const dayName = days[date.getUTCDay()];
+  const day = date.getUTCDate();
+  const month = months[date.getUTCMonth()];
 
   return `${dayName}, ${day} de ${month}`;
 }
@@ -52,26 +70,26 @@ function formatDate(timestamp: number): string {
 /**
  * Formatear hora (HH:00)
  */
-function formatHour(timestamp: number): string {
-  const date = new Date(timestamp * 1000);
-  const hours = date.getHours();
+function formatHour(timestamp: number, timezoneOffset: number): string {
+  const date = cityDate(timestamp, timezoneOffset);
+  const hours = date.getUTCHours();
   return `${hours.toString().padStart(2, "0")}:00`;
 }
 
 /**
  * Formatear día de la semana corto
  */
-function formatDayShort(timestamp: number): string {
-  const date = new Date(timestamp * 1000);
+function formatDayShort(timestamp: number, timezoneOffset: number): string {
+  const date = cityDate(timestamp, timezoneOffset);
   const days = ["DOM", "LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB"];
-  return days[date.getDay()];
+  return days[date.getUTCDay()];
 }
 
 /**
  * Formatear fecha corta (Mes DD)
  */
-function formatDateShort(timestamp: number): string {
-  const date = new Date(timestamp * 1000);
+function formatDateShort(timestamp: number, timezoneOffset: number): string {
+  const date = cityDate(timestamp, timezoneOffset);
   const months = [
     "Ene",
     "Feb",
@@ -86,24 +104,18 @@ function formatDateShort(timestamp: number): string {
     "Nov",
     "Dic",
   ];
-  return `${months[date.getMonth()]} ${date.getDate()}`;
+  return `${months[date.getUTCMonth()]} ${date.getUTCDate()}`;
 }
 
 /**
- * Verificar si un timestamp es "ahora" (dentro de 30 minutos)
+ * Verificar si un timestamp es hoy en la zona horaria de la ciudad
  */
-function isNow(timestamp: number): boolean {
-  const diff = Math.abs(Date.now() - timestamp * 1000);
-  return diff < 30 * 60 * 1000; // 30 minutos
-}
-
-/**
- * Verificar si un timestamp es hoy
- */
-function isToday(timestamp: number): boolean {
-  const date = new Date(timestamp * 1000);
-  const today = new Date();
-  return date.toDateString() === today.toDateString();
+function isToday(timestamp: number, timezoneOffset: number): boolean {
+  const now = Math.floor(Date.now() / 1000);
+  return (
+    cityDayKey(timestamp, timezoneOffset) ===
+    cityDayKey(now, timezoneOffset)
+  );
 }
 
 /**
@@ -128,12 +140,13 @@ export function mapCurrentWeather(
     windSpeed: Math.round(data.wind.speed * 3.6), // m/s a km/h
     windDirection: data.wind.deg,
     pressure: data.main.pressure,
-    visibility: Math.round(data.visibility / 1000), // metros a km
+    visibility: Math.round(data.visibility / 100) / 10, // metros a km (un decimal)
     cloudiness: data.clouds.all,
     sunrise: data.sys.sunrise,
     sunset: data.sys.sunset,
-    date: formatDate(data.dt),
+    date: formatDate(data.dt, data.timezone),
     timestamp: data.dt,
+    timezone: data.timezone,
   };
 }
 
@@ -145,16 +158,17 @@ export function mapHourlyForecast(
   limit: number = 9,
 ): HourlyForecast[] {
   const now = Date.now() / 1000;
+  const timezoneOffset = data.city.timezone;
 
   return data.list
     .filter((item) => item.dt >= now)
     .slice(0, limit)
     .map((item, index) => {
       const weather = item.weather[0];
-      const isCurrent = index === 0 && isNow(item.dt);
+      const isCurrent = index === 0;
 
       return {
-        time: isCurrent ? "Ahora" : formatHour(item.dt),
+        time: isCurrent ? "Ahora" : formatHour(item.dt, timezoneOffset),
         temp: Math.round(item.main.temp),
         icon: weather.icon,
         emoji: getWeatherEmoji(weather.id),
@@ -173,11 +187,11 @@ export function mapHourlyForecast(
 export function mapDailyForecast(
   data: OpenWeatherForecastResponse,
 ): DailyForecast[] {
+  const timezoneOffset = data.city.timezone;
   const dayGroups = new Map<string, typeof data.list>();
 
   data.list.forEach((item) => {
-    const date = new Date(item.dt * 1000);
-    const dayKey = date.toDateString();
+    const dayKey = cityDayKey(item.dt, timezoneOffset);
 
     if (!dayGroups.has(dayKey)) {
       dayGroups.set(dayKey, []);
@@ -187,7 +201,7 @@ export function mapDailyForecast(
 
   const dailyData: DailyForecast[] = [];
 
-  for (const [dayKey, items] of dayGroups) {
+  for (const items of dayGroups.values()) {
     if (dailyData.length >= 5) break;
 
     const temps = items.map((item) => item.main.temp);
@@ -195,8 +209,8 @@ export function mapDailyForecast(
     const low = Math.round(Math.min(...temps));
 
     const noonItem = items.reduce((prev, curr) => {
-      const prevHour = new Date(prev.dt * 1000).getHours();
-      const currHour = new Date(curr.dt * 1000).getHours();
+      const prevHour = cityDate(prev.dt, timezoneOffset).getUTCHours();
+      const currHour = cityDate(curr.dt, timezoneOffset).getUTCHours();
       return Math.abs(currHour - 12) < Math.abs(prevHour - 12) ? curr : prev;
     });
 
@@ -213,11 +227,11 @@ export function mapDailyForecast(
     );
 
     const timestamp = items[0].dt;
-    const highlighted = isToday(timestamp);
+    const highlighted = isToday(timestamp, timezoneOffset);
 
     dailyData.push({
-      day: highlighted ? "HOY" : formatDayShort(timestamp),
-      date: formatDateShort(timestamp),
+      day: highlighted ? "HOY" : formatDayShort(timestamp, timezoneOffset),
+      date: formatDateShort(timestamp, timezoneOffset),
       temp: { high, low },
       icon: weather.icon,
       emoji: getWeatherEmoji(weather.id),

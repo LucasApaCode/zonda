@@ -20,12 +20,24 @@ export async function GET(request: NextRequest) {
     WeatherService.validateAPIKey();
 
     const searchParams = request.nextUrl.searchParams;
-    const lat = Number(searchParams.get("lat")) || DEFAULT_LOCATION.lat;
-    const lon = Number(searchParams.get("lon")) || DEFAULT_LOCATION.lon;
+    const latParam = searchParams.get("lat");
+    const lonParam = searchParams.get("lon");
+    const lat =
+      latParam === null ||
+      latParam.trim() === "" ||
+      !Number.isFinite(Number(latParam))
+        ? DEFAULT_LOCATION.lat
+        : Number(latParam);
+    const lon =
+      lonParam === null ||
+      lonParam.trim() === "" ||
+      !Number.isFinite(Number(lonParam))
+        ? DEFAULT_LOCATION.lon
+        : Number(lonParam);
 
     if (
-      isNaN(lat) ||
-      isNaN(lon) ||
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lon) ||
       lat < -90 ||
       lat > 90 ||
       lon < -180 ||

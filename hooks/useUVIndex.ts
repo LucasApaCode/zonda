@@ -36,12 +36,23 @@ interface UseUVIndexResult {
 export function useUVIndex(options: UseUVIndexOptions = {}): UseUVIndexResult {
   const { lat, lon, autoFetch = true, refreshInterval } = options;
 
+  const hasValidCoordinates =
+    lat !== undefined &&
+    lon !== undefined &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lon);
+
   const [data, setData] = useState<UVIndexData | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<WeatherAPIError | null>(null);
 
   const fetchUVIndex = useCallback(async () => {
-    if (!lat || !lon) {
+    if (
+      lat === undefined ||
+      lon === undefined ||
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lon)
+    ) {
       console.warn("[useUVIndex] No coordinates provided");
       return;
     }
@@ -74,20 +85,20 @@ export function useUVIndex(options: UseUVIndexOptions = {}): UseUVIndexResult {
   }, [lat, lon]);
 
   useEffect(() => {
-    if (autoFetch && lat && lon) {
+    if (autoFetch && hasValidCoordinates) {
       fetchUVIndex();
     }
-  }, [autoFetch, lat, lon, fetchUVIndex]);
+  }, [autoFetch, hasValidCoordinates, fetchUVIndex]);
 
   useEffect(() => {
-    if (!refreshInterval || !lat || !lon) return;
+    if (!refreshInterval || !hasValidCoordinates) return;
 
     const intervalId = setInterval(() => {
       fetchUVIndex();
     }, refreshInterval);
 
     return () => clearInterval(intervalId);
-  }, [refreshInterval, lat, lon, fetchUVIndex]);
+  }, [refreshInterval, hasValidCoordinates, fetchUVIndex]);
 
   return {
     data,

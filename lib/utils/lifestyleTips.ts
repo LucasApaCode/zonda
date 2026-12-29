@@ -171,13 +171,13 @@ export function generateLifestyleTips(
     });
   }
 
-  if (weather.visibility < 1000) {
+  if (weather.visibility <= 0.8) {
     tips.push({
       id: "visibility-low",
       category: "visibility",
       icon: "foggy",
       title: "Visibilidad Reducida",
-      description: `Niebla densa limita visibilidad a ${(weather.visibility / 1000).toFixed(1)} km. Usa luces bajas, reduce velocidad y mantén distancia segura.`,
+      description: `Niebla densa limita visibilidad a ${weather.visibility} km. Usa luces bajas, reduce velocidad y mantén distancia segura.`,
       priority: 90,
       color: "bg-error-container/10",
     });

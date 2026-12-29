@@ -60,12 +60,13 @@ export default function Home() {
     lon: location.lon,
   });
 
-  const formatTime = (timestamp: number) => {
-    const date = new Date(timestamp * 1000);
+  const formatTime = (timestamp: number, timezoneOffset: number) => {
+    const date = new Date((timestamp + timezoneOffset) * 1000);
     return date.toLocaleTimeString("es-AR", {
       hour: "2-digit",
       minute: "2-digit",
       hour12: true,
+      timeZone: "UTC",
     });
   };
 
@@ -328,7 +329,7 @@ export default function Home() {
                         Amanecer
                       </p>
                       <p className="font-[family-name:var(--font-manrope)] font-bold">
-                        {formatTime(weather.sunrise)}
+                        {formatTime(weather.sunrise, weather.timezone)}
                       </p>
                     </div>
                   </div>
@@ -344,7 +345,7 @@ export default function Home() {
                         Atardecer
                       </p>
                       <p className="font-[family-name:var(--font-manrope)] font-bold">
-                        {formatTime(weather.sunset)}
+                        {formatTime(weather.sunset, weather.timezone)}
                       </p>
                     </div>
                   </div>
