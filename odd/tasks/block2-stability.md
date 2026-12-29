@@ -78,12 +78,12 @@ Origin: code review of Zonda, approved by the user as "Bloque 2" (bugs 6, 7, 9, 
 
 | ID | Spec | Route | Commit | Status |
 |----|------|-------|--------|--------|
-| T1 | S1, S2 | worker block2-hooks-context | commit 1 | pending |
-| T2 | S3, S4 | worker block2-pages | commit 2 | pending |
-| T3 | S5, S7 (components, layout, leafletConfig) | worker block2-search-components | commit 3 | pending |
-| T4 | S6, S7 (cache types, scripts, uv-index) | worker block2-api-tooling | commit 4 | pending |
-| T5 | all | parent: tsc, eslint, build, functional checks | — | pending |
-| T6 | all | independent verify (high risk item 6 + item 3 shared hooks contracts) | — | pending |
+| T1 | S1, S2 | worker block2-hooks-context | 6cb5425 | done |
+| T2 | S3, S4 | worker block2-pages | 13318b1 | done |
+| T3 | S5, S7 (components, layout, leafletConfig) | worker block2-search-components | 7deb203 | done |
+| T4 | S6, S7 (cache types, scripts, uv-index) | worker block2-api-tooling | 60dcffd | done |
+| T5 | all | parent: tsc, eslint, build, functional + HTTP smoke | — | done |
+| T6 | all | independent verify (high risk item 6 + item 3 shared contracts) | — | in progress |
 
 ## Log
 
@@ -108,3 +108,20 @@ Table rows for 6, 7, 9, 10, 11, 12 are quoted verbatim inside S1-S4, S5, S6. Lin
 - Task size: large (7 fixes across ~15 files plus repo-wide lint closure; high risk item 6 — no test suite; shared hooks/context contracts).
 - Writer rule fires: four workers with disjoint edit surfaces launched together.
 - Verification: `tsc --noEmit`, `eslint . --max-warnings=0`, `next build`, throwaway functional probes in /tmp, HTTP smoke against `next dev` (real key loaded from `.env.local` by the server only, never printed), then independent `gentle-ai-verify`.
+
+### L5 — verification evidence (parent, T5)
+
+- `npx tsc --noEmit`: exit 0.
+- `npx eslint . --max-warnings=0`: exit 0 (0 errors, 0 warnings; baseline was 12 errors and 7 warnings).
+- `npm run build`: exit 0, 13 routes.
+- HTTP smoke against `next dev` with the real key loaded from `.env.local` by the server only (never printed): home 200, `/api/weather` 200, `/api/forecast` 200, `/api/air-quality` 200, `/api/uv-index` 200, `/api/search?q=santiago` 200, `/api/tiles/temp_new/2/1/1` 200 `image/png`; dev log shows `appid=REDACTED` four times, zero raw key occurrences, zero tile upstream URLs in the log, zero `appid` in response bodies.
+- Inline follow-up during T5: `ForecastData.timezone` added so the "Actualizado a las" pill renders in the city timezone instead of the browser timezone (mapper + types + pronostico page).
+
+### L6 — commit slice boundary
+
+Block 2 authored change: 4 commits `6cb5425`, `13318b1`, `7deb203`, `60dcffd` (plus this documentation commit) on `feat/block2-stability`. Stacked branch total since `origin/master` (5ee6ab5) is 9 commits / ~1900 authored lines. The ~400-line review slice is exceeded: delivery shape (chained PRs per block or a single PR) is the user's decision when publishing.
+
+### L7 — boundaries
+
+- `.env.local` was never read, printed or inspected by the agent (safety policy); the dev server loads it itself.
+- A leftover `next dev` from the block 1 HTTP smoke (port 3123, PID 25787) was stopped before the block 2 smoke.
