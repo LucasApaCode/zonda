@@ -166,6 +166,80 @@ describe("useFavorites", () => {
     expect(result.current.isFavorite("a")).toBe(false);
   });
 
+  it("merges an add into a newer stored list when the snapshot is stale", () => {
+    const { result } = renderHook(() => useFavorites());
+
+    const lima = {
+      id: "-12.0464,-77.0428",
+      name: "Lima",
+      country: "PE",
+      lat: -12.0464,
+      lon: -77.0428,
+    };
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify([lima]));
+    expect(result.current.favorites).toEqual([]);
+
+    act(() => {
+      result.current.addFavorite(makeCity());
+    });
+
+    expect(storedFavorites()).toEqual([
+      lima,
+      {
+        id: "-33.4489,-70.6693",
+        name: "Santiago",
+        country: "Chile",
+        lat: -33.4489,
+        lon: -70.6693,
+      },
+    ]);
+    expect(result.current.favorites).toHaveLength(2);
+  });
+
+  it("merges a remove into a newer stored list when the snapshot is stale", () => {
+    const { result } = renderHook(() => useFavorites());
+
+    const lima = {
+      id: "-12.0464,-77.0428",
+      name: "Lima",
+      country: "PE",
+      lat: -12.0464,
+      lon: -77.0428,
+    };
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify([lima]));
+    expect(result.current.favorites).toEqual([]);
+
+    act(() => {
+      result.current.removeFavorite("unknown");
+    });
+
+    expect(storedFavorites()).toEqual([lima]);
+    expect(result.current.favorites).toEqual([lima]);
+  });
+
+  it("updates the snapshot when another tab changes storage", () => {
+    const { result } = renderHook(() => useFavorites());
+    expect(result.current.favorites).toEqual([]);
+
+    const lima = {
+      id: "-12.0464,-77.0428",
+      name: "Lima",
+      country: "PE",
+      lat: -12.0464,
+      lon: -77.0428,
+    };
+    const raw = JSON.stringify([lima]);
+
+    act(() => {
+      window.localStorage.setItem(STORAGE_KEY, raw);
+      window.dispatchEvent(
+        new StorageEvent("storage", { key: STORAGE_KEY, newValue: raw }),
+      );
+    });
+
+    expect(result.current.favorites).toEqual([lima]);
+  });
+
   it("loads a valid stored array and discards only malformed entries", () => {
     window.localStorage.setItem(
       STORAGE_KEY,

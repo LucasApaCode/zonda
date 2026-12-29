@@ -76,6 +76,22 @@ function readFavorites(): FavoriteCity[] {
   return cachedFavorites;
 }
 
+function readLatestFavorites(): FavoriteCity[] {
+  if (typeof window === "undefined") return EMPTY;
+
+  let raw: string | null;
+  try {
+    raw = window.localStorage.getItem(STORAGE_KEY);
+  } catch (error) {
+    console.error("[useFavorites] Error reading from localStorage:", error);
+    return EMPTY;
+  }
+
+  cachedRaw = raw;
+  cachedFavorites = parseFavorites(raw);
+  return cachedFavorites;
+}
+
 function writeFavorites(next: FavoriteCity[]): void {
   cachedFavorites = next;
   try {
@@ -116,7 +132,7 @@ export function useFavorites() {
 
   const addFavorite = useCallback((city: FavoriteCityInput) => {
     const id = makeFavoriteId(city.lat, city.lon);
-    const current = readFavorites();
+    const current = readLatestFavorites();
     const next = [
       ...current.filter((item) => item.id !== id),
       {
@@ -131,7 +147,7 @@ export function useFavorites() {
   }, []);
 
   const removeFavorite = useCallback((id: string) => {
-    const current = readFavorites();
+    const current = readLatestFavorites();
     writeFavorites(current.filter((item) => item.id !== id));
   }, []);
 
